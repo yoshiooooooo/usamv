@@ -371,6 +371,8 @@ class Manager:
         self.mtx_ok = None
         self.mtx_err = ""
         self.last_retention = 0
+        self.started = now()
+        self.stopping = False
 
     # ----------------------------------------------------------- change notification (long polls)
     def bump(self):
@@ -528,7 +530,8 @@ class Manager:
                     for it in lst:
                         await self.mtx.api_post(f"webrtcsessions/kick/{it['id']}")
         except Exception as e:  # noqa: BLE001
-            if self.mtx_ok:
+            # not during start-up (MediaMTX asks us to authorise its own API calls) or shutdown
+            if not self.stopping and (self.mtx_ok or (self.mtx_ok is None and now() - self.started > 20)):
                 db.log_event(CTX.conn, "error", "share", f"MediaMTX nu răspunde: {e}")
             self.mtx_ok, self.mtx_err = False, str(e)
         for sid, s in list(self.active.items()):
@@ -1315,6 +1318,10 @@ def setup(app, ctx, device_from_token):
             await MGR.end(sid, "interrupted", "Serverul se oprește")
         await MGR.mtx.close()
 
+    async def on_shutdown(app):
+        if MGR:
+            MGR.stopping = True
+    app.on_shutdown.append(on_shutdown)
     app.cleanup_ctx.append(lifecycle)
     r = app.router
     r.add_post("/internal/mtx-auth", mtx_auth)

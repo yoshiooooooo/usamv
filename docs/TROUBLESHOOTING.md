@@ -5,7 +5,7 @@ errors, render queue and the event log. On the server: `usamv status`, `usamv ps
 
 | Symptom | Check / fix |
 |---|---|
-| Panel unreachable | `usamv ps` (both *healthy*?), `curl -I https://usamv.tune-worx.com/healthz`, `nginx -t`, `systemctl status nginx`, `tail /var/log/nginx/usamv.error.log`. Certificate: `certbot certificates`. |
+| Panel unreachable | `usamv ps` (both *healthy*?), `curl https://usamv.tune-worx.com/healthz` (`"mediamtx": true` = screen-sharing server OK), `nginx -t`, `systemctl status nginx`, `tail /var/log/nginx/usamv.error.log`. Certificate: `certbot certificates`. |
 | TV card "Deconectat" | Mini PC off / no network / player closed with "Close stream". On the PC: is `usamv-player.exe` running? Log `C:\ProgramData\USAMV\logs\player.log`. Can the PC open https://usamv.tune-worx.com in a browser? |
 | TV card "Neinstalat" | Player never registered: open registration (`usamv enroll open 60`) or approve the request in Administrare. |
 | TV shows "Așteaptă aprobarea… Cod NNNN" | Approve the request with that code in Administrare (the number was in use, or the window was closed). |

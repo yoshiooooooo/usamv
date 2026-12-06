@@ -1195,7 +1195,8 @@ async def index(request):
 async def healthz(request):
     CTX.conn.execute("SELECT 1").fetchone()
     rend, ts = db.kv_get(CTX.conn, "renderer", {})
-    return J({"ok": True, "renderer_age_s": round(time.time() - ts, 1) if ts else None})
+    return J({"ok": True, "renderer_age_s": round(time.time() - ts, 1) if ts else None,
+              "mediamtx": share.MGR.mtx_ok if share.MGR else None})
 
 
 def make_app():
