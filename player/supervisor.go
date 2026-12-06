@@ -181,29 +181,55 @@ func (s *sup) startMpv() error {
 		"--demuxer-lavf-o=live_start_index=-3,seg_max_retry=10,max_reload=1000,m3u8_hold_counters=1000,http_persistent=1,rw_timeout=15000000",
 		"--msg-level=all=warn", "--terminal=no",
 	}
+	// mpv's own log (warnings only, rotated at every start) explains start-up failures
+	logDir := filepath.Join(dir, "logs")
+	_ = os.MkdirAll(logDir, 0o755)
+	mpvLog := filepath.Join(logDir, "mpv.log")
+	_ = os.Remove(mpvLog + ".1")
+	_ = os.Rename(mpvLog, mpvLog+".1")
+	args = append(args, "--log-file="+mpvLog)
 	args = append(args, extraMpvArgs()...)
 	cmd := exec.Command(mpvPath(), args...)
 	prepareChild(cmd)
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
-		return err
+		return fmt.Errorf("mpv could not be started: %w", err)
 	}
 	attachChild(cmd)
-	s.mpv = cmd
-	s.mpvEnd = make(chan error, 1)
-	go func() { s.mpvEnd <- cmd.Wait() }()
+	end := make(chan error, 1)
+	go func() { end <- cmd.Wait() }()
+	// The first launches of a new mpv.exe can be held for a long time by antivirus
+	// cloud scans ("block at first sight"), so wait generously and never kill early.
 	var conn net.Conn
 	var err error
-	for i := 0; i < 100; i++ {
+	waitingLogged := false
+	for {
 		conn, err = dialIPC(pipe)
 		if err == nil {
 			break
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case werr := <-end:
+			return fmt.Errorf("mpv exited during start-up after %s (%v); mpv log: %s",
+				time.Since(started).Round(time.Second), werr, logTail(mpvLog))
+		default:
+		}
+		if !waitingLogged && time.Since(started) > 10*time.Second {
+			waitingLogged = true
+			s.mu.Lock()
+			s.lastErr = "mpv is still starting (antivirus scan of mpv.exe?)"
+			s.mu.Unlock()
+			s.log("mpv has not opened its control pipe after 10 s; still waiting")
+		}
+		if time.Since(started) > 120*time.Second {
+			_ = cmd.Process.Kill()
+			<-end
+			return fmt.Errorf("mpv did not start within 120 s; mpv log: %s", logTail(mpvLog))
+		}
+		time.Sleep(250 * time.Millisecond)
 	}
-	if err != nil {
-		_ = cmd.Process.Kill()
-		return fmt.Errorf("mpv ipc: %w", err)
-	}
+	s.mpv, s.mpvEnd = cmd, end
+	s.log("mpv control pipe ready after %s", time.Since(started).Round(100*time.Millisecond))
 	s.ipc = newIPC(conn)
 	_ = s.ipc.set("user-agent", "USAMV-Player/"+Version+" ("+s.cfg.DeviceID+")")
 	if v, ok := s.ipc.get("mpv-version").(string); ok {
@@ -215,6 +241,18 @@ func (s *sup) startMpv() error {
 	s.nextLoad = time.Now()
 	s.log("mpv started (pid %d)", cmd.Process.Pid)
 	return nil
+}
+
+// logTail returns the last lines of a log file on one line (for heartbeat errors).
+func logTail(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) == 0 {
+		return "(empty)"
+	}
+	if len(b) > 700 {
+		b = b[len(b)-700:]
+	}
+	return strings.Join(strings.Fields(strings.ReplaceAll(string(b), "\n", " | ")), " ")
 }
 
 func (s *sup) load() {
@@ -366,8 +404,11 @@ func (s *sup) mainLoop() int {
 	for {
 		if s.mpv == nil {
 			if err := s.startMpv(); err != nil {
+				s.mpv, s.ipc = nil, nil
 				s.log("cannot start mpv: %v", err)
+				s.mu.Lock()
 				s.lastErr = err.Error()
+				s.mu.Unlock()
 				time.Sleep(5 * time.Second)
 				continue
 			}
