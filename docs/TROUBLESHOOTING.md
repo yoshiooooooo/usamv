@@ -9,6 +9,8 @@ errors, render queue and the event log. On the server: `usamv status`, `usamv ps
 | TV card "Deconectat" | Mini PC off / no network / player closed with "Close stream". On the PC: is `usamv-player.exe` running? Log `C:\ProgramData\USAMV\logs\player.log`. Can the PC open https://usamv.tune-worx.com in a browser? |
 | TV card "Neinstalat" | Player never registered: open registration (`usamv enroll open 60`) or approve the request in Administrare. |
 | TV shows "Așteaptă aprobarea… Cod NNNN" | Approve the request with that code in Administrare (the number was in use, or the window was closed). |
+| TV shows nothing; Administrare error "mpv exited during start-up … 0xc0000139" | A DLL on the PC lacks a function mpv needs (fixed in player 1.0.2 for the usual cause, an outdated GPU-driver `vulkan-1.dll`, by bundling a current loader). The error now ends with `missing: dll!function` – update that driver/component or tell the maintainer. Re-run the installer to update the player. |
+| Administrare error "mpv is still starting (antivirus scan…)" | First launch of a new mpv.exe held by Microsoft Defender; it continues by itself (up to 2 min). |
 | TV shows "Se conectează la server…" for long | Server down or network blocked. The player retries forever; check firewall/proxy of the university network allows outgoing HTTPS 443 to usamv.tune-worx.com. |
 | Playlist "se pregătește" for long | Administrare → Pregătire playlisturi: progress/errors. Long videos take ~1–1.5× their duration to prepare. `usamv logs renderer`. |
 | "nu a putut fi pregătit" / media "Nu am putut citi fișierul" | The file is corrupt or an unsupported format. Re-export as MP4 (H.264) or JPG/PNG and upload again; **Reîncearcă erorile** retries. |
