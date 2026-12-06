@@ -7,7 +7,7 @@ RequestExecutionLevel admin
 ManifestDPIAware true
 
 !define APP      "USAMV Player"
-!define VERSION  "1.0.2"
+!define VERSION  "1.0.3"
 !define SERVER   "https://usamv.tune-worx.com"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\USAMVPlayer"
 !define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"

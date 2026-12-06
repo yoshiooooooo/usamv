@@ -324,7 +324,10 @@ func (s *sup) overlay(id int, data string) {
 		return
 	}
 	if data == "" {
-		_, _ = s.ipc.cmd(map[string]any{"name": "osd-overlay", "id": id, "format": "none", "data": ""})
+		// positional form: mpv 0.42 rejects the named-argument (map) form of osd-overlay
+		if _, err := s.ipc.cmd("osd-overlay", id, "none", ""); err != nil {
+			s.log("remove overlay %d: %v", id, err)
+		}
 		return
 	}
 	s.assOverlay(id, data, 1920, 1080)
