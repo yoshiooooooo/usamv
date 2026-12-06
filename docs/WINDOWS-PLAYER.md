@@ -1,14 +1,20 @@
 # Windows player (14 mini PCs)
 
-One installer for all PCs: **`/opt/usamv/dist/USAMV-Player-Setup.exe`** (≈39 MB, includes everything).
-Windows 10 or 11, 64-bit.
+One installer for all PCs (≈39 MB, includes everything), Windows 10 or 11, 64-bit:
+
+* **https://usamv.tune-worx.com/installer** – open this on the mini PC to download it (no login needed;
+  the installer contains no secrets – a new PC still needs approval or an open registration window), or
+  Administrare → *Descarcă instalatorul*
+* on the server: `/opt/usamv/dist/USAMV-Player-Setup.exe` (what `/installer` serves; rebuilds are published automatically)
+* GitHub (private): release **v1.0.0** of `yoshiooooooo/usamv`
 
 ## Installing a mini PC
 
 1. On the server panel: **Administrare → Instalare mini PC-uri → „Deschide înregistrarea pentru 60 min"**
    (or on the server: `usamv enroll open 60`). While open, each newly installed PC is approved
    automatically – but only if its number is not already registered (no accidental duplicates).
-2. Copy `USAMV-Player-Setup.exe` to the mini PC (USB stick), run it, accept the UAC prompt.
+2. On the mini PC open **usamv.tune-worx.com/installer** in the browser (or use a USB stick), run
+   `USAMV-Player-Setup.exe`, accept the UAC prompt.
    *Unsigned installer:* SmartScreen may show "Windows protected your PC" → **More info → Run anyway**.
 3. Select **PC 01 … PC 14** (the number written on that PC) → **Install**.
 4. Done. The installer copies the player, writes the server address and PC number, adds

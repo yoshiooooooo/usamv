@@ -36,7 +36,7 @@ play in sync. Test mode makes every TV show its own name.
 | `server/usamv/` | Python backend: `web.py` (API/HLS), `renderer.py`, `timeline.py` (scheduling), `fmp4.py`, `cli.py` |
 | `web/` | control panel (React 18 + design system NXS from `design/`) |
 | `player/` | Windows player source (Go) |
-| `installer/` | NSIS script + bundled mpv → `dist/USAMV-Player-Setup.exe` |
+| `installer/` | NSIS script; `build.sh` fetches mpv and builds `dist/USAMV-Player-Setup.exe`, downloadable at **https://usamv.tune-worx.com/installer** |
 | `nginx/usamv.conf` | copy of `/etc/nginx/sites-available/usamv` |
 | `scripts/usamv` | management command (`/usr/local/bin/usamv`) |
 | `data/` | **all state**: database, media, renders (back up with `usamv backup`) |

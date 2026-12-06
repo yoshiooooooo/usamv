@@ -895,6 +895,8 @@
           <div className="adm-actions">
             ${enrollOpen ? html`<${N.Button} variant="outline" onClick=${function () { self.act('POST', '/api/admin/enroll/window', { minutes: 0 }, 'Înregistrarea automată e închisă.'); }}>Închide înregistrarea<//>`
               : html`<${N.Button} variant="accent" onClick=${function () { self.act('POST', '/api/admin/enroll/window', { minutes: 60 }, 'Înregistrare automată deschisă 60 de minute.'); }}>Deschide înregistrarea pentru 60 min<//>`}
+            <${N.Button} variant="glass" href="/installer" download="USAMV-Player-Setup.exe">Descarcă instalatorul<//>
+            <span className="adm-sub">sau pe mini PC: ${location.host}/installer</span>
           </div>
           ${d.requests.map(function (r) { return html`<div key=${r.id} className="adm-req">
             <span><strong>PC ${r.device_id.slice(2)}</strong> · ${r.hostname || '?'} · ${r.ip} · cod <strong>${r.code}</strong>${r.note ? ' · ' + r.note : ''}</span>
