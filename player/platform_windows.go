@@ -3,6 +3,7 @@
 package main
 
 import (
+	"debug/pe"
 	"fmt"
 	"net"
 	"os"
@@ -175,4 +176,61 @@ func unprotect(b []byte) ([]byte, error) {
 	}
 	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
 	return append([]byte(nil), unsafe.Slice(out.Data, out.Size)...), nil
+}
+
+// diagnoseImports explains a failed mpv start (e.g. 0xC0000139 = entry point not
+// found): it resolves every function mpv.exe imports, using the DLL from mpv's own
+// folder when present (as Windows does), and lists what is missing.
+func diagnoseImports(exe string) string {
+	f, err := pe.Open(exe)
+	if err != nil {
+		return "cannot read " + exe + ": " + err.Error()
+	}
+	defer f.Close()
+	syms, err := f.ImportedSymbols()
+	if err != nil {
+		return "cannot read imports: " + err.Error()
+	}
+	dir := filepath.Dir(exe)
+	handles := map[string]windows.Handle{}
+	var missing []string
+	for _, s := range syms {
+		i := strings.LastIndex(s, ":")
+		if i < 0 {
+			continue
+		}
+		fn, dll := s[:i], s[i+1:]
+		key := strings.ToLower(dll)
+		h, seen := handles[key]
+		if !seen {
+			path := dll
+			if _, e := os.Stat(filepath.Join(dir, dll)); e == nil {
+				path = filepath.Join(dir, dll)
+			}
+			h, err = windows.LoadLibraryEx(path, 0, 0)
+			if err != nil {
+				missing = append(missing, dll+" (cannot load: "+err.Error()+")")
+				h = 0
+			}
+			handles[key] = h
+		}
+		if h == 0 || fn == "" {
+			continue
+		}
+		if _, err := windows.GetProcAddress(h, fn); err != nil {
+			missing = append(missing, dll+"!"+fn)
+		}
+	}
+	for _, h := range handles {
+		if h != 0 {
+			windows.FreeLibrary(h)
+		}
+	}
+	if len(missing) == 0 {
+		return "all imports resolve"
+	}
+	if len(missing) > 12 {
+		missing = append(missing[:12], fmt.Sprintf("… %d more", len(missing)-12))
+	}
+	return "missing: " + strings.Join(missing, ", ")
 }

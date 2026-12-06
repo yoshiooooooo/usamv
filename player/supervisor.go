@@ -210,8 +210,12 @@ func (s *sup) startMpv() error {
 		}
 		select {
 		case werr := <-end:
-			return fmt.Errorf("mpv exited during start-up after %s (%v); mpv log: %s",
-				time.Since(started).Round(time.Second), werr, logTail(mpvLog))
+			diag := ""
+			if time.Since(started) < 5*time.Second {
+				diag = "; " + diagnoseImports(mpvPath())
+			}
+			return fmt.Errorf("mpv exited during start-up after %s (%v)%s; mpv log: %s",
+				time.Since(started).Round(time.Second), werr, diag, logTail(mpvLog))
 		default:
 		}
 		if !waitingLogged && time.Since(started) > 10*time.Second {

@@ -7,7 +7,7 @@ RequestExecutionLevel admin
 ManifestDPIAware true
 
 !define APP      "USAMV Player"
-!define VERSION  "1.0.1"
+!define VERSION  "1.0.2"
 !define SERVER   "https://usamv.tune-worx.com"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\USAMVPlayer"
 !define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -119,10 +119,14 @@ Section "Install"
   SetOutPath "$INSTDIR\mpv"
   File "vendor\mpv\mpv.exe"
   File "vendor\mpv\d3dcompiler_43.dll"
+  ; current Khronos Vulkan loader: mpv.exe imports vulkan-1.dll and old GPU drivers ship
+  ; an outdated copy that makes Windows refuse to start mpv (0xC0000139)
+  File "vendor\vulkan\vulkan-1.dll"
   SetOutPath "$INSTDIR\mpv\mpv"
   File "vendor\mpv\mpv\fonts.conf"
   SetOutPath "$INSTDIR\licenses"
   File "licenses\*.txt"
+  File "vendor\vulkan\LICENSE-vulkan-loader.txt"
 
   ; configuration (writable by the normal Windows user that runs the player)
   CreateDirectory "$APPDATA\USAMV"

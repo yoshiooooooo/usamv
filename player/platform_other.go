@@ -60,6 +60,8 @@ func singleInstance(name string) (func(), bool) {
 
 func stopOthers() {}
 
+func diagnoseImports(exe string) string { return "" }
+
 func machineID() string {
 	b, _ := os.ReadFile("/etc/machine-id")
 	return strings.TrimSpace(string(b))

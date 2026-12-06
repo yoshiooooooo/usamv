@@ -7,6 +7,7 @@
 /player/build/
 /installer/vendor/mpv/
 /installer/vendor/mpv.7z
+*.log
 # test leftovers
 /tests/.e2e/
 __pycache__/
