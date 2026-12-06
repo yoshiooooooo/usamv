@@ -4,6 +4,7 @@
   user add <name> [--role admin|profesor] [--password-stdin | --generate]
   user passwd <name> [--password-stdin | --generate] [--keep-sessions]
   user list | user remove <name>
+  admin-password [--generate | --password-stdin | --disable]   separate password for Administrare
   sessions revoke [<name>]
   enroll open [minutes] | enroll close | enroll status
   devices
@@ -101,6 +102,23 @@ def cmd_user(conn, args):
         print(f"Cont șters: {name}.")
 
 
+def cmd_admin_password(conn, args):
+    """Separate password for the Administrare tab (on top of the normal login)."""
+    if args.disable:
+        conn.execute("DELETE FROM settings WHERE key='admin_pw_hash'")
+        conn.execute("UPDATE sessions SET admin_until=NULL")
+        print("Parola de administrare a fost ștearsă: tabul Administrare rămâne blocat până setezi una nouă.")
+        return
+    pw, gen = _read_password(args)
+    db.set_setting(conn, "admin_pw_hash", security.hash_password(pw))
+    conn.execute("UPDATE sessions SET admin_until=NULL")  # every open Administrare tab must unlock again
+    db.log_event(conn, "info", "admin", "Parola de administrare a fost schimbată (CLI)")
+    print("Parola de administrare a fost setată. Tabul Administrare cere acum această parolă.")
+    print("Ecranele, playlisturile și login-ul obișnuit nu sunt afectate.")
+    if gen:
+        print(f"Parola generată (afișată o singură dată): {pw}")
+
+
 def cmd_sessions(conn, args):
     if args.name:
         r = conn.execute("SELECT id FROM users WHERE username=?", (_norm(args.name),)).fetchone()
@@ -163,6 +181,11 @@ def main(argv=None):
     g = p.add_mutually_exclusive_group()
     g.add_argument("--password-stdin", action="store_true")
     g.add_argument("--generate", action="store_true")
+    p = sp.add_parser("admin-password")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--password-stdin", action="store_true")
+    g.add_argument("--generate", action="store_true")
+    g.add_argument("--disable", action="store_true")
     p = sp.add_parser("sessions")
     p.add_argument("action", choices=["revoke"])
     p.add_argument("name", nargs="?")
@@ -175,7 +198,7 @@ def main(argv=None):
     if args.cmd == "user" and args.action != "list" and not args.name:
         ap.error("lipsește numele de utilizator")
     conn = db.connect()
-    {"setup": cmd_setup, "user": cmd_user, "sessions": cmd_sessions, "enroll": cmd_enroll,
+    {"setup": cmd_setup, "user": cmd_user, "admin-password": cmd_admin_password, "sessions": cmd_sessions, "enroll": cmd_enroll,
      "devices": cmd_devices, "status": cmd_status}[args.cmd](conn, args)
 
 

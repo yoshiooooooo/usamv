@@ -10,6 +10,23 @@
   access the panel – and panel passwords cannot access device streams.
 * **Changing a password never interrupts streams or players.**
 
+## Administrare has its own password
+
+The **Administrare** tab (monitoring, mini PC registration, output settings, device credentials)
+needs a second password on top of the login. It is set only on the server:
+
+```bash
+usamv admin-password             # interactive: asks twice, never shown or stored in clear
+usamv admin-password --generate  # alternative: prints a strong random one once
+usamv admin-password --disable   # removes it (Administrare stays locked until a new one is set)
+```
+
+* Unlocked per browser session for 30 minutes after the last Administrare action, then asks again;
+  **Blochează** locks it immediately; logging out locks it too.
+* Wrong attempts are rate-limited like the login and appear in the log.
+* Setting a new admin password locks every open Administrare session.
+* Ecrane, Media, Playlisturi, Programări and Test only need the normal login.
+
 ## Commands (run on the server)
 
 | Task | Command |

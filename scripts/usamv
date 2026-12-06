@@ -4,6 +4,7 @@
 #   usamv setup                      first administrator account (interactive)
 #   usamv user passwd <name>         change a password (interactive, or --password-stdin / --generate)
 #   usamv user add <name> [--role profesor|admin] | user list | user remove <name>
+#   usamv admin-password             separate password for the Administrare tab (interactive)
 #   usamv sessions revoke [<name>]   log everyone (or one user) out
 #   usamv enroll open [min] | close | status   mini PC registration window
 #   usamv devices | status
@@ -20,7 +21,7 @@ cli() {
 }
 
 case "$cmd" in
-  setup|user|sessions|enroll|devices|status) cli "$cmd" "$@" ;;
+  setup|user|admin-password|sessions|enroll|devices|status) cli "$cmd" "$@" ;;
   up)       "${DC[@]}" up -d ;;
   down)     "${DC[@]}" down ;;
   restart)  "${DC[@]}" restart "$@" ;;
@@ -53,5 +54,5 @@ case "$cmd" in
     chown -R 10001:10001 "$ROOT/data"
     "${DC[@]}" up -d
     echo "Restaurat. Playlisturile se pregătesc din nou automat; ecranele afișează ecranul implicit până atunci." ;;
-  *) sed -n '2,14p' "$0" ;;
+  *) sed -n '2,12p' "$0" ;;
 esac

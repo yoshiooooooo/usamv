@@ -53,7 +53,7 @@
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (r.status === 401 && url !== '/api/auth/login') { onUnauthorized(); }
-          if (!r.ok) { var e = new Error(j.error || 'A apărut o eroare. Încearcă din nou.'); e.status = r.status; throw e; }
+          if (!r.ok) { var e = new Error(j.error || 'A apărut o eroare. Încearcă din nou.'); e.status = r.status; e.code = j.code; throw e; }
           return j;
         });
       }, function () { throw new Error('Nu există conexiune cu serverul. Verifică internetul.'); });
@@ -837,11 +837,53 @@
   }
 
   class Admin extends React.Component {
-    constructor(p) { super(p); this.state = { d: null, err: '' }; }
-    componentDidMount() { var self = this; this.load(); this.t = setInterval(function () { if (!document.hidden) self.load(); }, 5000); }
+    constructor(p) { super(p); this.state = { d: null, err: '', lock: null, pw: '', pwErr: '', busy: false, show: false }; }
+    componentDidMount() { var self = this; this.load(); this.t = setInterval(function () { if (!document.hidden && !self.state.lock) self.load(); }, 5000); }
     componentWillUnmount() { clearInterval(this.t); }
-    load() { var self = this; return api('GET', '/api/admin/overview').then(function (d) { self.setState({ d: d, err: '' }); }).catch(function (e) { self.setState({ err: e.message }); }); }
-    act(method, url, body, msg) { var self = this, app = this.props.app; return api(method, url, body).then(function () { if (msg) app.showToast(msg); self.load(); app.refresh(); }).catch(function (e) { app.showToast(e.message); }); }
+    locked(e) {
+      if (e && (e.code === 'admin_locked' || e.code === 'admin_not_set')) {
+        this.setState({ lock: e.code === 'admin_not_set' ? 'not_set' : 'locked', d: null });
+        if (this.props.app.state.sheet && this.props.app.state.sheet.type === 'admin') this.props.app.setState({ sheet: null });
+        return true;
+      }
+      return false;
+    }
+    load() { var self = this; return api('GET', '/api/admin/overview').then(function (d) { self.setState({ d: d, err: '', lock: null }); }).catch(function (e) { if (!self.locked(e)) self.setState({ err: e.message }); }); }
+    act(method, url, body, msg) { var self = this, app = this.props.app; return api(method, url, body).then(function () { if (msg) app.showToast(msg); self.load(); app.refresh(); }).catch(function (e) { if (!self.locked(e)) app.showToast(e.message); }); }
+    unlock(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var self = this, pw = this.state.pw;
+      if (!pw) return this.setState({ pwErr: 'Introdu parola de administrare.' });
+      this.setState({ busy: true, pwErr: '' });
+      api('POST', '/api/admin/unlock', { password: pw }).then(function () {
+        self.setState({ busy: false, pw: '', show: false, lock: null }); self.load();
+      }).catch(function (x) { if (!self.locked(x) || x.code === 'admin_not_set') self.setState({ busy: false, pw: '', pwErr: x.code === 'admin_not_set' ? '' : x.message }); else self.setState({ busy: false }); });
+    }
+    lockNow() { var self = this; api('POST', '/api/admin/lock', {}).then(function () { self.setState({ lock: 'locked', d: null }); self.props.app.showToast('Administrarea a fost blocată.'); }); }
+    renderLock() {
+      var self = this, S = this.state;
+      var head = html`<div className="page-head"><div className="head-words"><span className="nx-eyebrow">Doar pentru administrator</span><h1 className="h1">Administrare</h1><p className="lead">Această secțiune are o parolă separată de login-ul obișnuit.</p></div></div>`;
+      if (S.lock === 'not_set') {
+        return html`<section className="page adm" aria-label="Administrare">${head}
+          <div className="adm-panel nx-glass adm-lock">
+            <${N.Alert} tone="warning">Parola de administrare nu a fost setată încă.<//>
+            <p className="adm-p">Setează-o pe server, în terminal (SSH), cu comanda de mai jos. Îți cere parola de două ori; nu e trimisă nicăieri altundeva.</p>
+            <code className="adm-code">usamv admin-password</code>
+            <p className="adm-p">Apoi reîncarcă pagina.</p>
+          </div></section>`;
+      }
+      return html`<section className="page adm" aria-label="Administrare">${head}
+        <form className="adm-panel nx-glass adm-lock" onSubmit=${function (e) { self.unlock(e); }} noValidate>
+          <${N.Field} label="Parola de administrare" error=${S.pwErr || undefined}>
+            <span className="pass-wrap">
+              <${N.Input} type=${S.show ? 'text' : 'password'} value=${S.pw} autoComplete="off" placeholder="Parola de administrare" onChange=${function (e) { self.setState({ pw: e.target.value, pwErr: '' }); }} />
+              <button type="button" className="pass-toggle nx-press" aria-label=${S.show ? 'Ascunde parola' : 'Arată parola'} aria-pressed=${S.show} onClick=${function () { self.setState({ show: !S.show }); }}><${N.Icon} name="eye" size=${18} /></button>
+            </span>
+          <//>
+          <${N.Button} variant="accent" size="lg" type="submit" disabled=${S.busy}>${S.busy ? 'Se verifică…' : 'Deblochează'}<//>
+          <p className="adm-sub">Rămâne deblocată 30 de minute de la ultima folosire. Parola se schimbă pe server cu „usamv admin-password”.</p>
+        </form></section>`;
+    }
     editDevice(dv) {
       var self = this, app = this.props.app;
       var Form = function () {
@@ -870,6 +912,7 @@
     }
     render() {
       var self = this, d = this.state.d, app = this.props.app;
+      if (this.state.lock) return this.renderLock();
       if (!d) return html`<section className="page"><div className="empty">${this.state.err || 'Se încarcă…'}</div></section>`;
       var m = d.metrics.length ? d.metrics[d.metrics.length - 1] : null, s = d.summary, set = d.settings;
       var enrollOpen = (set.enroll_open_until || 0) > d.now;
@@ -877,7 +920,8 @@
       var tile = function (label, value, sub, spark) { return html`<div className="adm-tile nx-glass"><span className="adm-label">${label}</span><strong className="adm-value">${value}</strong>${sub ? html`<span className="adm-sub">${sub}</span>` : null}${spark || null}</div>`; };
       var setting = function (key, val, label) { return self.act('POST', '/api/admin/settings', (function () { var o = {}; o[key] = val; return o; })(), label || 'Setare salvată. Playlisturile se pregătesc din nou, ecranele continuă să ruleze între timp.'); };
       return html`<section className="page adm" aria-label="Administrare">
-        <div className="page-head"><div className="head-words"><span className="nx-eyebrow">Doar pentru administrator</span><h1 className="h1">Administrare</h1><p className="lead">Starea serverului, a fluxurilor video și a celor 14 mini PC-uri.</p></div></div>
+        <div className="page-head"><div className="head-words"><span className="nx-eyebrow">Doar pentru administrator</span><h1 className="h1">Administrare</h1><p className="lead">Starea serverului, a fluxurilor video și a celor 14 mini PC-uri.</p></div>
+          <div className="head-actions"><${N.Button} variant="glass" size="lg" onClick=${function () { self.lockNow(); }}>Blochează<//></div></div>
         <div className="adm-grid">
           ${tile('Mini PC-uri conectate', s.connected + ' / 14', s.streaming + ' primesc flux acum')}
           ${tile('Fluxuri distincte', s.unique_streams, 'Encodere live: ' + s.live_encoders + ' (conținut pregătit dinainte)')}

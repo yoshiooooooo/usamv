@@ -85,7 +85,16 @@ def session_user(request):
     if now - r["last_seen"] > 60:
         c.execute("UPDATE sessions SET last_seen=?, expires=? WHERE id_hash=?",
                   (now, now + config.SESSION_TTL_S, r["id_hash"]))
-    return {"id": r["user_id"], "username": r["username"], "role": r["role"]}
+    return {"id": r["user_id"], "username": r["username"], "role": r["role"],
+            "sid": r["id_hash"], "admin_until": r["admin_until"] or 0}
+
+
+def admin_pw_hash():
+    r = CTX.conn.execute("SELECT value FROM settings WHERE key='admin_pw_hash'").fetchone()
+    return json.loads(r["value"]) if r else None
+
+
+ADMIN_OPEN = {"/api/admin/status", "/api/admin/unlock", "/api/admin/lock"}
 
 
 def device_from_token(request):
@@ -112,6 +121,16 @@ async def guard(request, handler):
             return err("Sesiunea a expirat. Intră din nou în cont.", 401)
         if path.startswith("/api/admin/") and request["user"]["role"] != "admin":
             return err("Doar administratorul are acces.", 403)
+        if path.startswith("/api/admin/") and path not in ADMIN_OPEN:
+            # Administrare needs its own password on top of the login (sliding 30 min)
+            u, now = request["user"], time.time()
+            if not admin_pw_hash():
+                return err("Parola de administrare nu e setată.", 403, code="admin_not_set")
+            if u["admin_until"] < now:
+                return err("Administrarea e blocată.", 403, code="admin_locked")
+            if u["admin_until"] - now < config.ADMIN_UNLOCK_S - 60:
+                CTX.conn.execute("UPDATE sessions SET admin_until=? WHERE id_hash=?",
+                                 (now + config.ADMIN_UNLOCK_S, u["sid"]))
     if path.startswith("/api/") and not path.startswith("/api/device/") and request.method not in ("GET", "HEAD"):
         # CSRF: custom header + same-origin check (cookie is also SameSite=Strict)
         if request.headers.get("X-USAMV") != "1":
@@ -190,6 +209,55 @@ async def login(request):
     return resp
 
 
+async def admin_status(request):
+    u = request["user"]
+    return J({"set": bool(admin_pw_hash()), "unlocked": bool(admin_pw_hash()) and u["admin_until"] > time.time(),
+              "until": u["admin_until"]})
+
+
+async def admin_unlock(request):
+    c = CTX.conn
+    try:
+        body = await request.json()
+    except Exception:
+        return err("Cerere invalidă.")
+    pw = str(body.get("password", ""))[:256]
+    stored = admin_pw_hash()
+    if not stored:
+        return err("Parola de administrare nu e setată.", 403, code="admin_not_set")
+    if not pw:
+        return err("Introdu parola de administrare.")
+    u, ip, now = request["user"], client_ip(request), time.time()
+    keys = [f"admin-ip:{ip}", f"admin-user:{u['username']}"]
+    for k in keys:
+        r = _limit_key_state(c, k)
+        if r and r["lock_until"] and r["lock_until"] > now:
+            mins = max(1, int((r["lock_until"] - now + 59) // 60))
+            return err(f"Prea multe încercări greșite. Încearcă din nou peste {mins} "
+                       f"{'minut' if mins == 1 else 'minute'}.", 429)
+    ok = await asyncio.get_running_loop().run_in_executor(None, security.verify_password, pw, stored)
+    if not ok:
+        for k in keys:
+            r = _limit_key_state(c, k)
+            fails = (r["fails"] if r and now - (r["last"] or 0) < 86400 else 0) + 1
+            lock = now + min(3600, 30 * 2 ** (fails - 5)) if fails >= 5 else 0
+            c.execute("INSERT INTO login_attempts(key,fails,lock_until,last) VALUES(?,?,?,?) ON CONFLICT(key) "
+                      "DO UPDATE SET fails=excluded.fails, lock_until=excluded.lock_until, last=excluded.last",
+                      (k, fails, lock, now))
+        db.log_event(c, "warn", "auth", f"Parolă de administrare greșită de la „{u['username']}” ({ip})")
+        return err("Parola de administrare nu e corectă.", 401)
+    for k in keys:
+        c.execute("DELETE FROM login_attempts WHERE key=?", (k,))
+    c.execute("UPDATE sessions SET admin_until=? WHERE id_hash=?", (now + config.ADMIN_UNLOCK_S, u["sid"]))
+    db.log_event(c, "info", "auth", f"Administrare deblocată de „{u['username']}” ({ip})")
+    return J({"ok": True})
+
+
+async def admin_lock(request):
+    CTX.conn.execute("UPDATE sessions SET admin_until=NULL WHERE id_hash=?", (request["user"]["sid"],))
+    return J({"ok": True})
+
+
 async def logout(request):
     tok = request.cookies.get(config.SESSION_COOKIE)
     if tok:
@@ -199,9 +267,12 @@ async def logout(request):
     return resp
 
 
+def public_user(u):
+    return {k: u[k] for k in ("username", "role")} if u else None
+
+
 async def me(request):
-    u = request["user"]
-    return J({"user": u})
+    return J({"user": public_user(request["user"])})
 
 
 # --------------------------------------------------------------------------- state for the panel
@@ -334,7 +405,7 @@ def build_state(user):
                     "next": nxt[0] if nxt else None, "seq": a["seq"]})
     t = st.test or {}
     test = {"active": st.test_active_at(n_now), "started_at": t.get("started_at"), "by": t.get("by")}
-    return {"now": now, "tz": config.TIMEZONE, "me": user, "devices": devs, "media": mlist,
+    return {"now": now, "tz": config.TIMEZONE, "me": public_user(user), "devices": devs, "media": mlist,
             "playlists": plist, "schedules": sch, "test": test}
 
 
@@ -860,7 +931,7 @@ async def admin_overview(request):
     return J({
         "now": now, "metrics": list(CTX.mon.hist)[-60:], "gpu": CTX.mon.gpu(),
         "renderer": rend, "jobs": jobs, "events": events, "devices": devs, "requests": reqs,
-        "renders": renders, "settings": settings,
+        "renders": renders, "settings": {k: v for k, v in settings.items() if k != "admin_pw_hash"},
         "summary": {
             "connected": sum(1 for d in devs if d["online"]),
             "streaming": sum(1 for d in devs if d["streaming"]),
@@ -1146,6 +1217,9 @@ def make_app():
     r.add_post("/api/device/enroll", device_enroll)
     r.add_post("/api/device/enroll/poll", device_enroll_poll)
     r.add_post("/api/device/heartbeat", device_heartbeat)
+    r.add_get("/api/admin/status", admin_status)
+    r.add_post("/api/admin/unlock", admin_unlock)
+    r.add_post("/api/admin/lock", admin_lock)
     r.add_get("/api/admin/overview", admin_overview)
     r.add_post("/api/admin/settings", admin_settings)
     r.add_post("/api/admin/devices/{id}", admin_device)

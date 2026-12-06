@@ -63,6 +63,9 @@ def connect():
     conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=OFF")
     conn.executescript(SCHEMA)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+    if "admin_until" not in cols:  # separate Administrare unlock (added in 1.1)
+        conn.execute("ALTER TABLE sessions ADD COLUMN admin_until REAL")
     seed(conn)
     return conn
 

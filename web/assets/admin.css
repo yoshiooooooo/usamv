@@ -39,3 +39,7 @@
 .test-status-words .nx-pill { align-self: flex-start; }
 .test-edit-foot { display: flex; justify-content: flex-end; gap: var(--gap-10); flex-wrap: wrap; }
 @media (max-width: 720px) { .test-edit-foot .nx-btn { flex: 1 1 100%; } }
+/* Administrare lock */
+.adm-lock { max-width: 520px; gap: var(--gap-14); }
+.adm-code { display: block; padding: var(--gap-12) var(--gap-14); border-radius: var(--radius-control); background: rgba(255,255,255,0.06);
+  border: 1px solid var(--hairline); font: 600 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: all; }

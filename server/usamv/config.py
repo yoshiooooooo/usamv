@@ -46,6 +46,7 @@ DEFAULT_SETTINGS = {
 ONLINE_AFTER_S = 40          # device is "online" if it reported within this window
 SESSION_TTL_S = 7 * 24 * 3600
 SESSION_COOKIE = "usamv_session"
+ADMIN_UNLOCK_S = 30 * 60      # Administrare stays unlocked this long after the last admin request
 UPLOAD_CHUNK = 8 * 1024 * 1024
 MAX_UPLOAD = 4 * 1024 ** 3
 MIN_FREE_DISK = 3 * 1024 ** 3
