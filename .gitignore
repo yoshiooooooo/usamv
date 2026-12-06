@@ -1,0 +1,13 @@
+# live state: database (password hashes, device credentials), media, renders -> use `usamv backup`
+/data/
+/data.before-restore.*/
+/backups/
+# build outputs and large third-party binaries (published as GitHub Release assets)
+/dist/
+/player/build/
+/installer/vendor/mpv/
+/installer/vendor/mpv.7z
+# test leftovers
+/tests/.e2e/
+__pycache__/
+*.pyc

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# USAMV management wrapper. Install: ln -s /opt/usamv/scripts/usamv /usr/local/bin/usamv
+#
+#   usamv setup                      first administrator account (interactive)
+#   usamv user passwd <name>         change a password (interactive, or --password-stdin / --generate)
+#   usamv user add <name> [--role profesor|admin] | user list | user remove <name>
+#   usamv sessions revoke [<name>]   log everyone (or one user) out
+#   usamv enroll open [min] | close | status   mini PC registration window
+#   usamv devices | status
+#   usamv up | down | restart | logs [svc] | ps | update
+#   usamv backup [dir] | restore <file.tar.gz>
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+DC=(docker compose --project-directory "$ROOT" -f "$ROOT/docker-compose.yml")
+cmd="${1:-help}"; shift || true
+
+cli() {
+  local tty=-T; [ -t 0 ] && [ -t 1 ] && tty=""
+  "${DC[@]}" exec $tty web python -m usamv.cli "$@"
+}
+
+case "$cmd" in
+  setup|user|sessions|enroll|devices|status) cli "$cmd" "$@" ;;
+  up)       "${DC[@]}" up -d ;;
+  down)     "${DC[@]}" down ;;
+  restart)  "${DC[@]}" restart "$@" ;;
+  ps)       "${DC[@]}" ps ;;
+  logs)     "${DC[@]}" logs --tail=200 -f "$@" ;;
+  update)
+    "${DC[@]}" build
+    "${DC[@]}" up -d
+    echo "Actualizat. Mini PC-urile se reconectează singure în câteva secunde." ;;
+  backup)
+    dest="${1:-$ROOT/backups}"; mkdir -p "$dest"
+    stamp="$(date +%Y%m%d-%H%M%S)"; tmp="$(mktemp -d)"
+    # consistent online snapshot of the database (WAL-safe)
+    "${DC[@]}" exec -T web python -c "import sqlite3; s=sqlite3.connect('/data/db/usamv.sqlite3'); d=sqlite3.connect('/data/tmp/backup.sqlite3'); s.backup(d); d.close()"
+    mkdir -p "$tmp/data/db"; mv "$ROOT/data/tmp/backup.sqlite3" "$tmp/data/db/usamv.sqlite3"
+    tar -C "$ROOT" -czf "$dest/usamv-$stamp.tar.gz" --exclude=data/media/__slate__ \
+        data/media data/system .env -C "$tmp" data/db
+    rm -rf "$tmp"
+    echo "Backup: $dest/usamv-$stamp.tar.gz ($(du -h "$dest/usamv-$stamp.tar.gz" | cut -f1))"
+    echo "Conține: baza de date (conturi, playlisturi, programări, mini PC-uri), fișierele media, .env."
+    echo "Nu conține randările (se refac automat după restaurare)." ;;
+  restore)
+    f="${1:?fișierul .tar.gz}"
+    read -r -p "Restaurarea înlocuiește datele actuale din $ROOT/data. Continui? [da/NU] " ok
+    [ "$ok" = "da" ] || exit 1
+    "${DC[@]}" down
+    mv "$ROOT/data" "$ROOT/data.before-restore.$(date +%s)"
+    mkdir -p "$ROOT/data"
+    tar -C "$ROOT" -xzf "$f"
+    chown -R 10001:10001 "$ROOT/data"
+    "${DC[@]}" up -d
+    echo "Restaurat. Playlisturile se pregătesc din nou automat; ecranele afișează ecranul implicit până atunci." ;;
+  *) sed -n '2,14p' "$0" ;;
+esac

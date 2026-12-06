@@ -1,0 +1,6 @@
+This product bundles mpv (https://mpv.io), used unmodified as the video player.
+mpv is free software licensed under the GNU General Public License v2 or later
+(the Windows build used here includes GPL components).
+Binary: mpv-x86_64-20261105-git-3138fc8eea (https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261105)
+Source code: https://github.com/mpv-player/mpv  and build scripts: https://github.com/shinchiro/mpv-winbuild-cmake
+Full licence text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt

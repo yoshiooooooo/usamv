@@ -1,0 +1,41 @@
+/* Administrare – built only from NXS tokens so it matches the panel. */
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--gap-12); }
+.adm-tile { display: flex; flex-direction: column; gap: var(--gap-4); padding: var(--gap-16); border-radius: var(--radius-card); min-width: 0; }
+.adm-label { font-size: 12px; color: var(--label-secondary); font-weight: 600; letter-spacing: .02em; }
+.adm-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.adm-sub { font-size: 12px; color: var(--label-tertiary); line-height: 1.4; }
+.adm-spark { width: 100%; height: 40px; margin-top: var(--gap-6); }
+.adm-panel { padding: var(--gap-16); border-radius: var(--radius-card); display: flex; flex-direction: column; gap: var(--gap-10); }
+.adm-p { margin: 0; color: var(--label-secondary); font-size: 14px; line-height: 1.5; }
+.adm-actions { display: flex; flex-wrap: wrap; gap: var(--gap-8); align-items: center; }
+.adm-req { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--gap-8);
+  padding: var(--gap-10) 0; border-top: 1px solid var(--hairline); font-size: 14px; }
+.adm-table-wrap { border-radius: var(--radius-card); overflow-x: auto; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 860px; }
+.adm-table th { text-align: left; font-size: 12px; color: var(--label-secondary); font-weight: 600; padding: var(--gap-12); border-bottom: 1px solid var(--hairline); }
+.adm-table td { padding: var(--gap-10) var(--gap-12); border-bottom: 1px solid var(--hairline); vertical-align: top; }
+.adm-table tr:last-child td { border-bottom: 0; }
+.adm-row-actions { display: flex; gap: var(--gap-6); flex-wrap: wrap; justify-content: flex-end; }
+.adm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--label-quaternary); }
+.adm-dot.ok { background: var(--success); } .adm-dot.bad { background: var(--danger); } .adm-dot.warn { background: var(--warning); }
+.adm-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--gap-12); }
+.adm-log { max-height: 360px; overflow-y: auto; gap: var(--gap-4); font-size: 13px; }
+.adm-ev-warn { color: var(--warning); } .adm-ev-error { color: var(--danger); }
+.adm .sec-title { margin-top: var(--gap-24); }
+
+/* Test tab */
+.test-banner { margin-bottom: var(--gap-4); }
+.test-banner .link-btn { margin-left: 6px; }
+.test-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-16);
+  padding: var(--gap-20); border-radius: var(--radius-card); }
+.test-status-words { display: flex; flex-direction: column; gap: var(--gap-6); min-width: 0; }
+.test-count { font-size: 20px; } .test-count strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.test-note { font-size: 13px; color: var(--label-secondary); }
+.test-card { cursor: default; }
+.test-edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--gap-14); margin: var(--gap-12) 0; }
+.test-edit-row { display: flex; flex-direction: column; gap: var(--gap-6); }
+.test-edit-id { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-8); }
+@media (max-width: 720px) { .test-status .nx-btn { width: 100%; } }
+.test-status-words .nx-pill { align-self: flex-start; }
+.test-edit-foot { display: flex; justify-content: flex-end; gap: var(--gap-10); flex-wrap: wrap; }
+@media (max-width: 720px) { .test-edit-foot .nx-btn { flex: 1 1 100%; } }

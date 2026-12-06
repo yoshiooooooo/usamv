@@ -1,0 +1,107 @@
+/* NXS Liquid Glass: variabilele din tokens.json, ca proprietăți CSS. */
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 300; font-style: normal; font-display: swap; src: url("ds/nxs/fonts/PlusJakartaSans-300.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url("ds/nxs/fonts/PlusJakartaSans-400.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url("ds/nxs/fonts/PlusJakartaSans-500.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-style: normal; font-display: swap; src: url("ds/nxs/fonts/PlusJakartaSans-600.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("ds/nxs/fonts/PlusJakartaSans-700.woff2") format("woff2"); }
+
+:root {
+  --bg: #000000;
+  --surface-1: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --surface-sticky: #111111;
+  --surface-sticky-head: #151515;
+  --surface-group: #161616;
+  --surface-task-label: #101010;
+  --surface-solid-panel: #0b0b0b;
+  --popover: rgba(22,22,22,0.97);
+  --glass: rgba(255,255,255,0.05);
+  --glass-raised: rgba(255,255,255,0.06);
+  --glass-chip: rgba(255,255,255,0.10);
+  --glass-chip-subtle: rgba(255,255,255,0.08);
+  --hairline: rgba(255,255,255,0.08);
+  --gridline: rgba(255,255,255,0.06);
+  --field-border: rgba(255,255,255,0.12);
+  --outline-border: rgba(255,255,255,0.18);
+  --scrim: rgba(0,0,0,0.55);
+  --label: #ffffff;
+  --label-field: rgba(255,255,255,0.75);
+  --label-secondary: rgba(255,255,255,0.65);
+  --label-tertiary: rgba(255,255,255,0.60);
+  --label-quaternary: rgba(255,255,255,0.50);
+  --on-white: #000000;
+  --accent: #ff8a1f;
+  --accent-hover: #ffa04d;
+  --accent-pressed: #e57300;
+  --accent-nav: #ff9a3c;
+  --accent-gloss-top: #ffc78f;
+  --accent-gloss-bottom: #e86f00;
+  --accent-tint: rgba(255,138,31,0.16);
+  --on-accent: #000000;
+  --info: #0a84ff;
+  --info-tint: rgba(10,132,255,0.18);
+  --calendar-top: #3d9bff;
+  --calendar-bottom: #0a6fdf;
+  --danger: #ff453a;
+  --danger-text: #ff7a72;
+  --danger-soft-text: #ffb1ab;
+  --danger-tint: rgba(255,69,58,0.14);
+  --danger-border: rgba(255,69,58,0.5);
+  --warning: #ff9f0a;
+  --warning-text: #ffb340;
+  --warning-tint: rgba(255,159,10,0.14);
+  --success: var(--accent);
+  --focus: rgba(255,138,31,0.9);
+  --project-red: #ff7373;
+  --project-purple: #9d41ff;
+  --project-blue: #4aa7ff;
+  --project-green: #62ffa3;
+  --team-broadcast: #2ad4ae;
+  --team-tehnic: #4aa7ff;
+  --team-audio: #ffb340;
+  --team-productie: #c58bff;
+  --avatar-1: #a63232;
+  --avatar-2: #1b7256;
+  --avatar-3: #1a7790;
+  --avatar-4: #9c1e9e;
+  --avatar-5: #7a4fd1;
+  --glow-teal: rgba(255,138,31,0.15);
+  --glow-blue: rgba(10,132,255,0.16);
+  --glow-white: rgba(255,255,255,0.12);
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-wordmark: Inter, system-ui, sans-serif;
+
+  --gap-2: 2px; --gap-4: 4px; --gap-6: 6px; --gap-8: 8px; --gap-10: 10px; --gap-12: 12px; --gap-14: 14px;
+  --gap-16: 16px; --gap-18: 18px; --gap-20: 20px; --gap-22: 22px; --gap-24: 24px; --gap-32: 32px; --gap-70: 70px;
+
+  --radius-pill: 38px; --radius-panel: 35px; --radius-card: 28px; --radius-menu: 24px; --radius-toast: 22px;
+  --radius-chip: 20px; --radius-control: 16px; --radius-item: 14px; --radius-block: 10px; --radius-check: 7px;
+  --radius-cell: 6px; --radius-round: 50%;
+
+  --shadow-glass: inset 0 1px 0.5px rgba(255,255,255,0.38), inset 0 -1px 0.5px rgba(255,255,255,0.10), inset 1px 0 0.5px rgba(255,255,255,0.10), inset -1px 0 0.5px rgba(255,255,255,0.05), inset 0 0 0 1px rgba(255,255,255,0.08), 0 18px 48px -18px rgba(0,0,0,0.65), 0 2px 6px -2px rgba(0,0,0,0.35);
+  --shadow-glass-chip: inset 0 1px 0.5px rgba(255,255,255,0.26), inset 0 -1px 0.5px rgba(255,255,255,0.05), inset 0 0 0 1px rgba(255,255,255,0.05);
+  --shadow-accent: inset 0 1px 1px rgba(255,255,255,0.75), inset 0 -2px 4px rgba(90,40,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.18), 0 10px 26px -8px rgba(255,138,31,0.6);
+  --shadow-calendar: inset 0 1px 1px rgba(255,255,255,0.55), inset 0 -2px 4px rgba(0,30,80,0.25), 0 10px 26px -10px rgba(10,132,255,0.7);
+  --shadow-white: inset 0 1px 0 #ffffff, inset 0 -1px 2px rgba(0,0,0,0.10), 0 8px 22px -10px rgba(255,255,255,0.45);
+  --shadow-bar: inset 0 1px 0.5px rgba(255,255,255,0.30), inset 0 -1px 0.5px rgba(0,0,0,0.15), 0 6px 16px -10px rgba(0,0,0,0.6);
+  --shadow-menu: inset 0 1px 0.5px rgba(255,255,255,0.38), inset 0 -1px 0.5px rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.10), 0 30px 70px -20px rgba(0,0,0,0.8), 0 4px 14px -4px rgba(0,0,0,0.5);
+  --shadow-float: 0 12px 36px rgba(0,0,0,0.5);
+  --shadow-field-focus: 0 0 0 4px rgba(255,138,31,0.18), inset 0 1px 2px rgba(0,0,0,0.3);
+
+  --blur-glass: blur(30px) saturate(190%) brightness(1.08);
+  --blur-chip: blur(14px) saturate(170%);
+  --blur-menu: blur(34px) saturate(200%);
+  --blur-header: blur(22px) saturate(180%);
+  --blur-glow: blur(107px);
+
+  --ease-standard: cubic-bezier(.32,.72,0,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --ease-soft: cubic-bezier(.22,1,.36,1);
+
+  --size-touch: 44px; --size-field: 46px; --size-field-auth: 48px; --size-day-chip: 52px;
+  --size-tab: 54px; --size-fab: 64px; --size-hour: 60px; --size-label-col: 280px;
+
+  --z-header: 30; --z-tabbar: 50; --z-overlay: 200; --z-sheet: 300; --z-toast: 320;
+}

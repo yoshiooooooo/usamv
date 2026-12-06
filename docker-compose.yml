@@ -1,0 +1,55 @@
+# USAMV digital signage – isolated stack (own network, localhost-only port).
+name: usamv
+
+x-common: &common
+  image: usamv/server:latest
+  restart: unless-stopped
+  init: true
+  volumes:
+    - ./data:/data
+  environment:
+    USAMV_PUBLIC_URL: ${USAMV_PUBLIC_URL:-https://usamv.tune-worx.com}
+    USAMV_RENDER_THREADS: ${USAMV_RENDER_THREADS:-2}
+    TZ: Europe/Bucharest
+  read_only: true
+  tmpfs: ["/tmp:size=64m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  web:
+    <<: *common
+    build: { context: ., dockerfile: server/Dockerfile }
+    command: ["python", "-m", "usamv.web"]
+    ports: ["127.0.0.1:${USAMV_HTTP_PORT:-8130}:8080"]
+    networks: [usamv]
+    cpus: ${USAMV_WEB_CPUS:-1.0}
+    mem_limit: ${USAMV_WEB_MEM:-384m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+  renderer:
+    <<: *common
+    command: ["python", "-m", "usamv.renderer"]
+    network_mode: none          # needs no network at all
+    cpus: ${USAMV_RENDER_CPUS:-2.0}
+    mem_limit: ${USAMV_RENDER_MEM:-2g}
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,time; sys.path.insert(0,'/app'); from usamv import db; v,ts=db.kv_get(db.connect(),'renderer'); sys.exit(0 if time.time()-ts < 180 else 1)"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+
+networks:
+  usamv:
+    name: usamv_net
+    driver: bridge

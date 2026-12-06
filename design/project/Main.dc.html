@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Ecrane campus · panou de control</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nxs-tokens.css">
+<link rel="stylesheet" href="ds/nxs/components/bundle.css">
+<script src="ds/nxs/components/bundle.js"></script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div class="nx-root app-root">
+<x-import component-from-global-scope="NXS.Backdrop" logo="{{no}}"></x-import>
+
+<sc-if value="{{isLogin}}" hint-placeholder-val="{{no}}">
+<div class="login">
+<form class="login-card nx-glass" onSubmit="{{doLogin}}" noValidate="{{yes}}" aria-label="Intră în cont">
+<div class="brand">
+<span class="brand-mark"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg></span>
+<span class="brand-words"><span class="brand-name">Ecrane campus</span><span class="brand-sub">Panou pentru profesori</span></span>
+</div>
+<div class="head-words">
+<h1 class="login-title">Bine ai revenit</h1>
+<p class="lead">Intră în contul tău ca să alegi ce rulează pe ecranele din clădire.</p>
+</div>
+<x-import component-from-global-scope="NXS.Field" label="Nume de utilizator" error="{{lg.userErr}}">
+<x-import component-from-global-scope="NXS.Input" auth="{{yes}}" value="{{lg.user}}" on-change="{{lg.onUser}}" auto-complete="username" placeholder="de exemplu: ana.popescu"></x-import>
+</x-import>
+<x-import component-from-global-scope="NXS.Field" label="Parolă" error="{{lg.passErr}}">
+<span class="pass-wrap">
+<x-import component-from-global-scope="NXS.Input" auth="{{yes}}" type="{{lg.passType}}" value="{{lg.pass}}" on-change="{{lg.onPass}}" auto-complete="current-password" placeholder="Parola ta"></x-import>
+<button type="button" class="pass-toggle nx-press" aria-label="{{lg.toggleLabel}}" aria-pressed="{{lg.shown}}" onClick="{{lg.toggleShow}}"><x-import component-from-global-scope="NXS.Icon" name="eye" size="{{eighteen}}"></x-import></button>
+</span>
+</x-import>
+<sc-if value="{{lg.hasError}}"><x-import component-from-global-scope="NXS.Alert" tone="danger">{{lg.error}}</x-import></sc-if>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="xl" block="{{yes}}" type="submit">Intră în cont</x-import>
+<p class="login-help">Ai uitat parola? Cere una nouă de la departamentul IT.</p>
+<p class="login-proto">Prototip: orice nume și parolă te lasă să intri.</p>
+</form>
+</div>
+</sc-if>
+
+<sc-if value="{{isApp}}" hint-placeholder-val="{{yes}}">
+<div class="app">
+
+<aside class="side nx-glass" aria-label="Meniu">
+<div class="brand">
+<span class="brand-mark"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg></span>
+<span class="brand-words"><span class="brand-name">Ecrane campus</span><span class="brand-sub">14 televizoare în clădire</span></span>
+</div>
+<x-import component-from-global-scope="NXS.MenuItem" current="{{nav.dash}}" on-click="{{goDash}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg>Ecrane</x-import>
+<x-import component-from-global-scope="NXS.MenuItem" current="{{nav.media}}" on-click="{{goMedia}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="9.5" r="1.8"></circle><path d="m21 16-5-5-9 9"></path></svg>Media</x-import>
+<x-import component-from-global-scope="NXS.MenuItem" current="{{nav.pl}}" on-click="{{goPl}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h7"></path><path d="m15 15 5 3-5 3z"></path></svg>Playlisturi</x-import>
+<x-import component-from-global-scope="NXS.MenuItem" current="{{nav.sch}}" on-click="{{goSch}}" icon="calendar">Programări</x-import>
+<div class="side-foot">
+<div class="who"><x-import component-from-global-scope="NXS.Avatar" initials="{{me.initials}}" color="var(--avatar-2)" size="{{thirtysix}}"></x-import><span class="brand-words"><span class="who-name">{{me.name}}</span><span class="who-role">Profesor</span></span></div>
+<x-import component-from-global-scope="NXS.MenuItem" tone="danger" icon="logout" on-click="{{logout}}">Ieși din cont</x-import>
+</div>
+</aside>
+
+<div class="mobile-top">
+<div class="brand"><span class="brand-mark"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg></span><span class="brand-words"><span class="brand-name">Ecrane campus</span><span class="brand-sub">{{me.name}}</span></span></div>
+<x-import component-from-global-scope="NXS.Button" variant="glass" icon="logout" on-click="{{logout}}">Ieși din cont</x-import>
+</div>
+
+<main class="main">
+
+<sc-if value="{{isDash}}" hint-placeholder-val="{{yes}}">
+<section class="page" aria-label="Ecrane">
+<div class="page-head">
+<div class="head-words">
+<span class="nx-eyebrow">Luni, 7 decembrie · 10:24</span>
+<h1 class="h1">Ecrane</h1>
+<p class="lead">Atinge un ecran ca să-l selectezi, apoi alege ce rulează pe el.</p>
+</div>
+<div class="head-actions">
+<x-import component-from-global-scope="NXS.Button" variant="glass" size="lg" on-click="{{toggleAllDevices}}">{{selectAllLabel}}</x-import>
+</div>
+</div>
+<ol class="steps nx-glass" aria-label="Cum funcționează">
+<li><button type="button" class="step nx-press" onClick="{{goMedia}}"><span class="step-n">1</span>Încarcă imagini sau clipuri</button></li>
+<li><button type="button" class="step nx-press" onClick="{{newPlaylist}}"><span class="step-n">2</span>Fă un playlist</button></li>
+<li><button type="button" class="step nx-press" onClick="{{openPlayBlank}}"><span class="step-n">3</span>Alege ecranele</button></li>
+<li><button type="button" class="step nx-press" onClick="{{goSch}}"><span class="step-n">4</span>Pornește acum sau programează</button></li>
+</ol>
+<div class="dev-grid">
+<sc-for list="{{devices}}" as="d" hint-placeholder-count="8">
+<button type="button" class="dev-card nx-glass nx-press {{d.cls}}" aria-pressed="{{d.selected}}" onClick="{{d.toggle}}">
+<span class="dev-check"><x-import component-from-global-scope="NXS.Checkbox" checked="{{d.selected}}"></x-import></span>
+<span class="thumb" style="background: {{d.t.bg}}">
+<sc-if value="{{d.showMedia}}" hint-placeholder-val="{{yes}}">
+<sc-if value="{{d.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-eb">{{d.t.eb}}</span><span class="thumb-title">{{d.t.title}}</span><span class="thumb-sub">{{d.t.sub}}</span></span></sc-if>
+<sc-if value="{{d.t.isImgSrc}}"><img class="thumb-img" src="{{d.t.src}}" alt=""></sc-if>
+<sc-if value="{{d.t.isVidSrc}}"><video class="thumb-img" src="{{d.t.src}}" muted="{{yes}}" preload="metadata"></video></sc-if>
+<sc-if value="{{d.t.isVideo}}"><span class="thumb-len"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"></path></svg>{{d.t.lenLabel}}</span></sc-if>
+</sc-if>
+<sc-if value="{{d.idle}}"><span class="thumb-state"><strong>Nu rulează nimic</strong>Ecranul e pornit și așteaptă un playlist.</span></sc-if>
+<sc-if value="{{d.off}}"><span class="thumb-state thumb-off"><strong>Ecranul nu răspunde</strong>Verifică dacă televizorul e pornit.</span></sc-if>
+</span>
+<span class="dev-body">
+<span class="dev-top"><span class="dev-num">{{d.num}}</span><x-import component-from-global-scope="NXS.Pill" tone="{{d.tone}}" icon="{{d.pillIcon}}">{{d.statusText}}</x-import></span>
+<span class="dev-name">{{d.name}}</span>
+<span class="dev-loc">{{d.loc}}</span>
+<span class="dev-now">{{d.nowText}}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isMedia}}">
+<section class="page" aria-label="Media">
+<div class="page-head">
+<div class="head-words">
+<span class="nx-eyebrow">Biblioteca ta</span>
+<h1 class="h1">Media</h1>
+<p class="lead">Imaginile și clipurile pe care le poți pune în playlisturi.</p>
+</div>
+<div class="head-actions">
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" icon="plus" on-click="{{pickFiles}}">Încarcă fișiere</x-import>
+</div>
+</div>
+<input id="file-in" class="file-in" type="file" multiple="{{yes}}" accept="image/*,video/*" ref="{{fileRef}}" onChange="{{onFileInput}}" tabIndex="-1" aria-hidden="true">
+<div class="drop {{dropCls}}" onDragOver="{{onDragOver}}" onDragLeave="{{onDragLeave}}" onDrop="{{onDrop}}">
+<span class="drop-icon"><svg class="ico ico-26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"></path><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg></span>
+<span class="drop-title">Trage aici imagini sau clipuri video</span>
+<span class="drop-sub">Le poți trage direct din folderul tău, mai multe deodată.</span>
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{pickFiles}}">Alege din calculator</x-import>
+</div>
+<div class="toolbar">
+<x-import component-from-global-scope="NXS.Segmented" label="Arată" options="{{mediaFilterOpts}}" value="{{mediaFilter}}" on-change="{{setMediaFilter}}"></x-import>
+<span class="mc-meta">{{mediaCountText}}</span>
+</div>
+<div class="media-grid">
+<sc-for list="{{mediaList}}" as="m" hint-placeholder-count="8">
+<article class="media-card nx-glass">
+<button type="button" class="thumb-btn" onClick="{{m.preview}}" aria-label="Vezi {{m.name}}">
+<span class="thumb" style="background: {{m.t.bg}}">
+<sc-if value="{{m.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-eb">{{m.t.eb}}</span><span class="thumb-title">{{m.t.title}}</span><span class="thumb-sub">{{m.t.sub}}</span></span></sc-if>
+<sc-if value="{{m.t.isImgSrc}}"><img class="thumb-img" src="{{m.t.src}}" alt=""></sc-if>
+<sc-if value="{{m.t.isVidSrc}}"><video class="thumb-img" src="{{m.t.src}}" muted="{{yes}}" preload="metadata"></video></sc-if>
+<sc-if value="{{m.t.isVideo}}"><span class="thumb-len"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"></path></svg>{{m.t.lenLabel}}</span></sc-if>
+<sc-if value="{{m.uploading}}"><span class="thumb-busy">Se încarcă…</span></sc-if>
+</span>
+</button>
+<div class="mc-body"><span class="mc-name">{{m.name}}</span><span class="mc-meta">{{m.meta}}</span></div>
+<div class="mc-actions">
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{m.rename}}">Redenumește</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="outline" on-click="{{m.remove}}">Șterge</x-import>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{mediaEmpty}}"><div class="empty">Nu ai încă nimic aici. Trage o imagine în chenarul de mai sus.</div></sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isPlList}}">
+<section class="page" aria-label="Playlisturi">
+<div class="page-head">
+<div class="head-words">
+<span class="nx-eyebrow">Ce rulează pe ecrane</span>
+<h1 class="h1">Playlisturi</h1>
+<p class="lead">Un playlist e o listă de imagini și clipuri. Pe ecran se repetă la nesfârșit, în ordinea aleasă de tine.</p>
+</div>
+<div class="head-actions">
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" icon="plus" on-click="{{newPlaylist}}">Creează playlist</x-import>
+</div>
+</div>
+<div class="pl-grid">
+<sc-for list="{{plCards}}" as="p" hint-placeholder-count="6">
+<article class="pl-card nx-glass">
+<div class="strip">
+<sc-for list="{{p.strip}}" as="s" hint-placeholder-count="4">
+<span class="thumb r-10" style="background: {{s.t.bg}}">
+<sc-if value="{{s.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-title">{{s.t.title}}</span></span></sc-if>
+<sc-if value="{{s.t.isImgSrc}}"><img class="thumb-img" src="{{s.t.src}}" alt=""></sc-if>
+<sc-if value="{{s.t.isVidSrc}}"><video class="thumb-img" src="{{s.t.src}}" muted="{{yes}}" preload="metadata"></video></sc-if>
+</span>
+</sc-for>
+<sc-if value="{{p.hasMore}}"><span class="strip-more">{{p.moreText}}</span></sc-if>
+</div>
+<div class="pl-words">
+<span class="pl-name">{{p.name}}</span>
+<span class="pl-meta">{{p.meta}}</span>
+<span class="pl-where"><span class="dot" style="background: {{p.dot}}"></span>{{p.where}}</span>
+</div>
+<div class="pl-actions">
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{p.edit}}">Modifică</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="white" on-click="{{p.play}}">Pornește pe ecrane</x-import>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{plEmpty}}"><div class="empty">Nu ai niciun playlist. Apasă „Creează playlist” ca să faci primul.</div></sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isEditor}}">
+<section class="page" aria-label="Playlist">
+<div class="back-row">
+<button type="button" class="back-btn nx-press" onClick="{{goPl}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Playlisturi</button>
+</div>
+<div class="page-head">
+<div class="head-words">
+<span class="nx-eyebrow">{{ed.eyebrow}}</span>
+<h1 class="h1">{{ed.heading}}</h1>
+</div>
+</div>
+<div class="ed-name">
+<x-import component-from-global-scope="NXS.Field" label="Numele playlistului">
+<x-import component-from-global-scope="NXS.Input" value="{{ed.name}}" on-change="{{ed.onName}}" placeholder="De exemplu: Hol principal – zilnic"></x-import>
+</x-import>
+</div>
+<div class="ed-cols">
+<div class="ed-left">
+<x-import component-from-global-scope="NXS.Panel" title="Ordinea de redare" aside="{{ed.total}}" padded="{{yes}}">
+<div class="loop-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5"></path><path d="M3.5 11V9a3 3 0 0 1 3-3h14M7 21.5 3.5 18 7 14.5"></path><path d="M20.5 13v2a3 3 0 0 1-3 3h-14"></path></svg>După ultimul element, playlistul o ia automat de la capăt. Trage rândurile ca să schimbi ordinea.</div>
+<div class="rows">
+<sc-for list="{{ed.rows}}" as="r" hint-placeholder-count="4">
+<div class="row {{r.cls}}" draggable="true" onDragStart="{{r.dragStart}}" onDragOver="{{r.dragOver}}" onDrop="{{r.drop}}" onDragEnd="{{dragEnd}}">
+<span class="grip" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"></path></svg></span>
+<span class="row-n">{{r.n}}</span>
+<span class="thumb r-10 row-thumb" style="background: {{r.t.bg}}">
+<sc-if value="{{r.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-title">{{r.t.title}}</span></span></sc-if>
+<sc-if value="{{r.t.isImgSrc}}"><img class="thumb-img" src="{{r.t.src}}" alt=""></sc-if>
+<sc-if value="{{r.t.isVidSrc}}"><video class="thumb-img" src="{{r.t.src}}" muted="{{yes}}" preload="metadata"></video></sc-if>
+</span>
+<span class="row-words"><span class="row-name">{{r.name}}</span><span class="row-meta">{{r.kind}}</span></span>
+<sc-if value="{{r.isImage}}">
+<span class="dur"><x-import component-from-global-scope="NXS.Select" aria-label="Cât timp apare pe ecran" options="{{durOpts}}" value="{{r.dur}}" on-change="{{r.setDur}}"></x-import></span>
+</sc-if>
+<sc-if value="{{r.isVideo}}"><span class="dur-fixed">{{r.len}} (tot clipul)</span></sc-if>
+<span class="row-btns">
+<button type="button" class="mini-btn nx-press" aria-label="Mută mai sus" disabled="{{r.first}}" onClick="{{r.up}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg></button>
+<button type="button" class="mini-btn nx-press" aria-label="Mută mai jos" disabled="{{r.last}}" onClick="{{r.down}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button type="button" class="mini-btn nx-press" aria-label="Scoate din playlist" onClick="{{r.remove}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ed.empty}}"><div class="empty">Playlistul e gol. Alege imagini sau clipuri din bibliotecă.</div></sc-if>
+</x-import>
+</div>
+<div class="ed-right">
+<x-import component-from-global-scope="NXS.Panel" title="Adaugă din bibliotecă" aside="Atinge ca să adaugi" padded="{{yes}}">
+<div class="pick-grid">
+<sc-for list="{{ed.picks}}" as="k" hint-placeholder-count="6">
+<button type="button" class="pick nx-press" onClick="{{k.add}}">
+<span class="thumb r-12" style="background: {{k.t.bg}}">
+<sc-if value="{{k.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-title">{{k.t.title}}</span></span></sc-if>
+<sc-if value="{{k.t.isImgSrc}}"><img class="thumb-img" src="{{k.t.src}}" alt=""></sc-if>
+<sc-if value="{{k.t.isVidSrc}}"><video class="thumb-img" src="{{k.t.src}}" muted="{{yes}}" preload="metadata"></video></sc-if>
+<sc-if value="{{k.t.isVideo}}"><span class="thumb-len"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"></path></svg>{{k.t.lenLabel}}</span></sc-if>
+</span>
+<span class="pick-name">{{k.name}}</span>
+<sc-if value="{{k.notIn}}"><span class="pick-add"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Adaugă</span></sc-if>
+<sc-if value="{{k.isIn}}"><span class="pick-add pick-in"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>Adăugat · încă o dată</span></sc-if>
+</button>
+</sc-for>
+</div>
+</x-import>
+</div>
+</div>
+<sc-if value="{{ed.hasError}}"><x-import component-from-global-scope="NXS.Alert" tone="danger">{{ed.err}}</x-import></sc-if>
+<div class="ed-foot">
+<sc-if value="{{ed.canDelete}}"><x-import component-from-global-scope="NXS.Button" variant="outline" size="lg" on-click="{{askDeletePl}}">Șterge playlistul</x-import></sc-if>
+<span class="grow"></span>
+<x-import component-from-global-scope="NXS.Button" variant="glass" size="lg" on-click="{{saveEditor}}">Salvează</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" icon="arrow-right" on-click="{{saveAndPlay}}">Salvează și alege ecranele</x-import>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isSch}}">
+<section class="page" aria-label="Programări">
+<div class="page-head">
+<div class="head-words">
+<span class="nx-eyebrow">Luni, 7 decembrie · 10:24</span>
+<h1 class="h1">Programări</h1>
+<p class="lead">Ce rulează acum și ce urmează. Poți modifica sau opri oricând.</p>
+</div>
+<div class="head-actions">
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" icon="plus" on-click="{{newSchedule}}">Programează un playlist</x-import>
+</div>
+</div>
+<h2 class="sec-title">Rulează acum <x-import component-from-global-scope="NXS.Pill" tone="success" icon="check">{{activeCountText}}</x-import></h2>
+<div class="sch-list">
+<sc-for list="{{activeList}}" as="s" hint-placeholder-count="3">
+<article class="sch-card nx-glass">
+<div class="sch-main">
+<span class="thumb r-12 sch-thumb" style="background: {{s.t.bg}}">
+<sc-if value="{{s.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-title">{{s.t.title}}</span></span></sc-if>
+<sc-if value="{{s.t.isImgSrc}}"><img class="thumb-img" src="{{s.t.src}}" alt=""></sc-if>
+</span>
+<div class="sch-words">
+<div class="sch-name-row"><span class="sch-name">{{s.name}}</span></div>
+<span class="sch-when">{{s.when}}</span>
+<span class="sch-range">{{s.range}}</span>
+<div class="sch-tvs"><sc-for list="{{s.tvs}}" as="v" hint-placeholder-count="2"><x-import component-from-global-scope="NXS.MetaChip" dot="{{v.dot}}">{{v.name}}</x-import></sc-for></div>
+</div>
+</div>
+<div class="sch-actions">
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{s.edit}}">Modifică</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="outline" on-click="{{s.cancel}}">Oprește</x-import>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{activeEmpty}}"><div class="empty">Nimic nu rulează acum.</div></sc-if>
+<h2 class="sec-title">Urmează</h2>
+<div class="sch-list">
+<sc-for list="{{upcomingList}}" as="s" hint-placeholder-count="2">
+<article class="sch-card nx-glass">
+<div class="sch-main">
+<span class="thumb r-12 sch-thumb" style="background: {{s.t.bg}}">
+<sc-if value="{{s.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-title">{{s.t.title}}</span></span></sc-if>
+<sc-if value="{{s.t.isImgSrc}}"><img class="thumb-img" src="{{s.t.src}}" alt=""></sc-if>
+</span>
+<div class="sch-words">
+<div class="sch-name-row"><span class="sch-name">{{s.name}}</span><x-import component-from-global-scope="NXS.Pill" tone="neutral">{{s.next}}</x-import></div>
+<span class="sch-when">{{s.when}}</span>
+<span class="sch-range">{{s.range}}</span>
+<div class="sch-tvs"><sc-for list="{{s.tvs}}" as="v" hint-placeholder-count="2"><x-import component-from-global-scope="NXS.MetaChip" dot="{{v.dot}}">{{v.name}}</x-import></sc-for></div>
+</div>
+</div>
+<div class="sch-actions">
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{s.edit}}">Modifică</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="outline" on-click="{{s.cancel}}">Anulează</x-import>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{upcomingEmpty}}"><div class="empty">Nu ai nimic programat pentru zilele următoare.</div></sc-if>
+</section>
+</sc-if>
+
+</main>
+</div>
+
+<nav class="nx-tabbar nx-tabbar-fixed tabbar" aria-label="Secțiuni">
+<button type="button" class="nx-tab nx-press" aria-current="{{tab.dash}}" onClick="{{goDash}}"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg>Ecrane</button>
+<button type="button" class="nx-tab nx-press" aria-current="{{tab.media}}" onClick="{{goMedia}}"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="9.5" r="1.8"></circle><path d="m21 16-5-5-9 9"></path></svg>Media</button>
+<button type="button" class="nx-tab nx-press" aria-current="{{tab.pl}}" onClick="{{goPl}}"><svg class="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h7"></path><path d="m15 15 5 3-5 3z"></path></svg>Playlisturi</button>
+<button type="button" class="nx-tab nx-press" aria-current="{{tab.sch}}" onClick="{{goSch}}"><x-import component-from-global-scope="NXS.Icon" name="calendar" size="{{twenty}}"></x-import>Programări</button>
+</nav>
+
+<sc-if value="{{showActionBar}}">
+<div class="actionbar nx-menu" role="region" aria-label="Ecrane selectate">
+<span class="ab-count"><strong>{{selCountText}}</strong> {{selWord}}</span>
+<div class="ab-btns">
+<x-import component-from-global-scope="NXS.Button" variant="outline" on-click="{{clearSelection}}">Deselectează</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="glass" on-click="{{askStopSelected}}">Oprește</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" icon="arrow-right" on-click="{{openPlayFromSelection}}">Alege ce rulează</x-import>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isPlaySheet}}">
+<x-import component-from-global-scope="NXS.Sheet" title="{{ps.title}}" eyebrow="{{ps.eyebrow}}" on-close="{{closeSheet}}">
+<div class="ps">
+<x-import component-from-global-scope="NXS.Field" label="Ce playlist rulează">
+<x-import component-from-global-scope="NXS.Select" options="{{ps.plOpts}}" value="{{ps.pid}}" on-change="{{ps.setPid}}"></x-import>
+</x-import>
+<div class="ps-sec">
+<div class="ps-sec-head"><span class="nx-field-label">Pe ce ecrane</span><button type="button" class="link-btn" onClick="{{ps.toggleAll}}">{{ps.allLabel}}</button></div>
+<div class="tv-pick">
+<sc-for list="{{ps.tiles}}" as="v" hint-placeholder-count="6">
+<button type="button" class="tv-tile nx-press {{v.cls}}" aria-pressed="{{v.on}}" onClick="{{v.toggle}}">
+<x-import component-from-global-scope="NXS.Checkbox" checked="{{v.on}}"></x-import>
+<span class="tv-words"><span class="tv-name">{{v.name}}</span><span class="tv-loc {{v.locCls}}">{{v.loc}}</span></span>
+</button>
+</sc-for>
+</div>
+</div>
+<div class="ps-sec">
+<span class="nx-field-label">Când</span>
+<x-import component-from-global-scope="NXS.Segmented" label="Când rulează" options="{{modeOpts}}" value="{{ps.mode}}" on-change="{{ps.setMode}}"></x-import>
+<p class="ps-hint">{{ps.modeHint}}</p>
+</div>
+<sc-if value="{{ps.isSchedule}}">
+<div class="ps-sec">
+<div class="two">
+<x-import component-from-global-scope="NXS.Field" label="Din data">
+<x-import component-from-global-scope="NXS.Input" type="date" value="{{ps.from}}" on-change="{{ps.setFrom}}"></x-import>
+</x-import>
+<x-import component-from-global-scope="NXS.Field" label="Până la data (opțional)">
+<x-import component-from-global-scope="NXS.Input" type="date" value="{{ps.to}}" on-change="{{ps.setTo}}"></x-import>
+</x-import>
+</div>
+</div>
+<div class="ps-sec">
+<div class="ps-sec-head"><span class="nx-field-label">În zilele</span><span class="presets"><button type="button" class="link-btn" onClick="{{ps.weekdays}}">Luni–Vineri</button><button type="button" class="link-btn" onClick="{{ps.everyDay}}">Toate zilele</button></span></div>
+<div class="days">
+<sc-for list="{{ps.days}}" as="w" hint-placeholder-count="7">
+<button type="button" class="day nx-press" aria-pressed="{{w.on}}" aria-label="{{w.long}}" onClick="{{w.toggle}}">{{w.short}}</button>
+</sc-for>
+</div>
+</div>
+<div class="ps-sec">
+<div class="two">
+<x-import component-from-global-scope="NXS.Field" label="De la ora">
+<x-import component-from-global-scope="NXS.Input" type="time" value="{{ps.start}}" on-change="{{ps.setStart}}"></x-import>
+</x-import>
+<x-import component-from-global-scope="NXS.Field" label="Până la ora">
+<x-import component-from-global-scope="NXS.Input" type="time" value="{{ps.end}}" on-change="{{ps.setEnd}}"></x-import>
+</x-import>
+</div>
+</div>
+</sc-if>
+<div class="ps-summary">{{ps.summary}}</div>
+<sc-if value="{{ps.hasError}}"><x-import component-from-global-scope="NXS.Alert" tone="danger">{{ps.error}}</x-import></sc-if>
+<div class="ps-foot">
+<x-import component-from-global-scope="NXS.Button" variant="outline" size="lg" on-click="{{closeSheet}}">Renunță</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" on-click="{{ps.submit}}">{{ps.submitLabel}}</x-import>
+</div>
+</div>
+</x-import>
+</sc-if>
+
+<sc-if value="{{isPreviewSheet}}">
+<x-import component-from-global-scope="NXS.Sheet" title="{{pv.name}}" eyebrow="{{pv.kind}}" on-close="{{closeSheet}}">
+<div class="pv">
+<sc-if value="{{pv.isVidSrc}}"><video class="pv-video" src="{{pv.t.src}}" controls="{{yes}}"></video></sc-if>
+<sc-if value="{{pv.notVidSrc}}">
+<span class="thumb r-16" style="background: {{pv.t.bg}}">
+<sc-if value="{{pv.t.noSrc}}" hint-placeholder-val="{{yes}}"><span class="thumb-shape"></span><span class="thumb-art"><span class="thumb-eb">{{pv.t.eb}}</span><span class="thumb-title">{{pv.t.title}}</span><span class="thumb-sub">{{pv.t.sub}}</span></span></sc-if>
+<sc-if value="{{pv.t.isImgSrc}}"><img class="thumb-img" src="{{pv.t.src}}" alt="{{pv.name}}"></sc-if>
+<sc-if value="{{pv.t.isVideo}}"><span class="thumb-len"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"></path></svg>{{pv.t.lenLabel}}</span></sc-if>
+</span>
+</sc-if>
+<span class="pv-meta">{{pv.meta}}</span>
+<div class="ps-foot">
+<x-import component-from-global-scope="NXS.Button" variant="outline" size="lg" on-click="{{pv.remove}}">Șterge</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="white" size="lg" on-click="{{pv.rename}}">Redenumește</x-import>
+</div>
+</div>
+</x-import>
+</sc-if>
+
+<sc-if value="{{isRenameSheet}}">
+<x-import component-from-global-scope="NXS.Sheet" title="Redenumește" eyebrow="Media" on-close="{{closeSheet}}">
+<div class="ps">
+<x-import component-from-global-scope="NXS.Field" label="Nume nou" error="{{rn.error}}">
+<x-import component-from-global-scope="NXS.Input" value="{{rn.value}}" on-change="{{rn.onChange}}"></x-import>
+</x-import>
+<div class="ps-foot">
+<x-import component-from-global-scope="NXS.Button" variant="outline" size="lg" on-click="{{closeSheet}}">Renunță</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="lg" on-click="{{rn.save}}">Salvează numele</x-import>
+</div>
+</div>
+</x-import>
+</sc-if>
+
+<sc-if value="{{isConfirmSheet}}">
+<x-import component-from-global-scope="NXS.Sheet" title="{{cf.title}}" eyebrow="Confirmă" on-close="{{closeSheet}}">
+<div class="ps">
+<p class="msg">{{cf.msg}}</p>
+<div class="ps-foot">
+<x-import component-from-global-scope="NXS.Button" variant="outline" size="lg" on-click="{{closeSheet}}">Renunță</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="white" size="lg" on-click="{{cf.ok}}">{{cf.label}}</x-import>
+</div>
+</div>
+</x-import>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{hasToast}}">
+<x-import component-from-global-scope="NXS.Toast" fixed="{{yes}}" close-label="OK" on-close="{{closeToast}}">{{toast}}</x-import>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startView":{"editor":"enum","options":["login","dash","media","playlists","schedule"],"default":"login"},"$preview":{"width":1440,"height":1240}}'>
+var NOW = { iso: '2026-12-07', dow: 1, min: 10 * 60 + 24 };
+var MON = ['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','noi','dec'];
+var DOWS = ['Dum','Lun','Mar','Mie','Joi','Vin','Sâm'];
+var DAYS = [{n:1,s:'LUN',l:'Luni'},{n:2,s:'MAR',l:'Marți'},{n:3,s:'MIE',l:'Miercuri'},{n:4,s:'JOI',l:'Joi'},{n:5,s:'VIN',l:'Vineri'},{n:6,s:'SÂM',l:'Sâmbătă'},{n:7,s:'DUM',l:'Duminică'}];
+var UID = 500;
+function uid(p) { UID += 1; return p + UID; }
+function pd(s) { var a = s.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+function isoOf(dt) { var m = dt.getMonth() + 1, d = dt.getDate(); return dt.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d; }
+function addDays(s, n) { var dt = pd(s); dt.setDate(dt.getDate() + n); return isoOf(dt); }
+function dowOf(s) { var g = pd(s).getDay(); return g === 0 ? 7 : g; }
+function shortDate(s) { var dt = pd(s); return DOWS[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()]; }
+function toMin(t) { var a = String(t || '0:0').split(':'); return (+a[0]) * 60 + (+a[1] || 0); }
+function sorted(ds) { return ds.slice().sort(function (a, b) { return a - b; }); }
+function daysLabel(ds) {
+  var k = sorted(ds).join(',');
+  if (k === '1,2,3,4,5,6,7') return 'În fiecare zi';
+  if (k === '1,2,3,4,5') return 'Luni–Vineri';
+  if (k === '1,2,3,4,5,6') return 'Luni–Sâmbătă';
+  if (k === '6,7') return 'Sâmbătă și duminică';
+  return sorted(ds).map(function (n) { return DOWS[n % 7]; }).join(', ');
+}
+function fmtLen(s) { s = Math.round(s || 0); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+function fmtDur(s) { s = Math.round(s); if (s < 60) return s + ' s'; var m = Math.floor(s / 60), r = s % 60; return r ? m + ' min ' + r + ' s' : m + ' min'; }
+function nScreens(n) { return n === 1 ? '1 ecran' : n + ' ecrane'; }
+function nItems(n) { return n === 1 ? '1 element' : n + ' elemente'; }
+function nPl(n) { return n === 1 ? '1 playlist' : n + ' playlisturi'; }
+function q(s) { return '„' + s + '”'; }
+
+function seed() {
+  var devices = [
+    { id: 'd1', name: 'Intrare principală', loc: 'Parter · Hol A', online: true },
+    { id: 'd2', name: 'Lifturi hol principal', loc: 'Parter · Hol A', online: true },
+    { id: 'd3', name: 'Foaier Aula Magna', loc: 'Parter · Corp A', online: true },
+    { id: 'd4', name: 'Secretariat', loc: 'Parter · Corp B', online: true },
+    { id: 'd5', name: 'Sala de lectură', loc: 'Etaj 1 · Bibliotecă', online: true },
+    { id: 'd6', name: 'Bistro studenți', loc: 'Demisol', online: false },
+    { id: 'd7', name: 'Coridor amfiteatre', loc: 'Etaj 1 · Corp A', online: true },
+    { id: 'd8', name: 'Coridor laboratoare', loc: 'Etaj 2 · Corp A', online: true },
+    { id: 'd9', name: 'Coridor seminare', loc: 'Etaj 3 · Corp A', online: false },
+    { id: 'd10', name: 'Decanat', loc: 'Etaj 1 · Corp B', online: true },
+    { id: 'd11', name: 'Sala profesorală', loc: 'Etaj 2 · Corp B', online: true },
+    { id: 'd12', name: 'Laborator L204', loc: 'Etaj 2 · Corp A', online: true },
+    { id: 'd13', name: 'Intrare secundară', loc: 'Parter · Corp C', online: true },
+    { id: 'd14', name: 'Cafenea', loc: 'Parter · Hol B', online: true }
+  ];
+  var media = [
+    { id: 'm1', kind: 'image', name: 'Sesiunea de iarnă 2027', eb: 'EXAMENE', title: 'Sesiunea de iarnă', sub: '25 ianuarie – 14 februarie 2027', bg: '#123c5a' },
+    { id: 'm2', kind: 'image', name: 'Program bibliotecă de sărbători', eb: 'BIBLIOTECĂ', title: 'Program de sărbători', sub: '21 decembrie – 4 ianuarie · 09:00–15:00', bg: '#2f2a5e' },
+    { id: 'm3', kind: 'image', name: 'Concert de colinde', eb: 'EVENIMENT', title: 'Concert de colinde', sub: 'Joi, 17 decembrie, 18:00 · Aula Magna', bg: '#5b1e2b' },
+    { id: 'm4', kind: 'image', name: 'Erasmus+ 2027 înscrieri', eb: 'MOBILITĂȚI', title: 'Erasmus+ 2027', sub: 'Înscrieri până pe 15 ianuarie', bg: '#173f7a' },
+    { id: 'm5', kind: 'image', name: 'Bursa locurilor de muncă', eb: 'CARIERĂ', title: 'Bursa locurilor de muncă', sub: 'Miercuri, 9 decembrie · Hol principal', bg: '#1d4a3a' },
+    { id: 'm6', kind: 'video', name: 'Prezentarea facultății', eb: 'CLIP VIDEO', title: 'Facultatea în 90 de secunde', sub: '', bg: '#0d3b44', len: 84 },
+    { id: 'm7', kind: 'video', name: 'Concursul de robotică, rezumat', eb: 'CLIP VIDEO', title: 'Concursul de robotică', sub: 'Rezumatul finalei', bg: '#4a2c0c', len: 48 },
+    { id: 'm8', kind: 'image', name: 'Orar modificat Anul II', eb: 'ANUNȚ', title: 'Orar modificat · Anul II', sub: 'Valabil din 7 decembrie', bg: '#38383c' },
+    { id: 'm9', kind: 'image', name: 'Meniul zilei Bistro', eb: 'BISTRO', title: 'Meniul zilei', sub: 'Supă de legume · Paste cu ton · 22 lei', bg: '#4d3512' },
+    { id: 'm10', kind: 'image', name: 'Program secretariat', eb: 'SECRETARIAT', title: 'Program cu publicul', sub: 'Luni–Vineri · 09:00–12:00', bg: '#2b3a4a' },
+    { id: 'm11', kind: 'video', name: 'Tur virtual al campusului', eb: 'CLIP VIDEO', title: 'Tur virtual al campusului', sub: '', bg: '#26324f', len: 130 },
+    { id: 'm12', kind: 'image', name: 'Liniște în sala de lectură', eb: 'BIBLIOTECĂ', title: 'Aici se învață', sub: 'Păstrează liniștea în sala de lectură', bg: '#1e2f2a' }
+  ];
+  var playlists = [
+    { id: 'p1', name: 'Hol principal – zilnic', items: [{ k: 'i1', mid: 'm1', dur: 10 }, { k: 'i2', mid: 'm3', dur: 10 }, { k: 'i3', mid: 'm6', dur: 0 }, { k: 'i4', mid: 'm5', dur: 10 }, { k: 'i5', mid: 'm4', dur: 10 }, { k: 'i6', mid: 'm11', dur: 0 }] },
+    { id: 'p2', name: 'Sesiunea de iarnă', items: [{ k: 'i7', mid: 'm1', dur: 15 }, { k: 'i8', mid: 'm8', dur: 10 }, { k: 'i9', mid: 'm2', dur: 10 }] },
+    { id: 'p3', name: 'Concert de colinde', items: [{ k: 'i10', mid: 'm3', dur: 20 }, { k: 'i11', mid: 'm6', dur: 0 }] },
+    { id: 'p4', name: 'Bibliotecă', items: [{ k: 'i12', mid: 'm2', dur: 15 }, { k: 'i13', mid: 'm12', dur: 15 }, { k: 'i14', mid: 'm4', dur: 10 }] },
+    { id: 'p5', name: 'Bistro', items: [{ k: 'i15', mid: 'm9', dur: 20 }, { k: 'i16', mid: 'm5', dur: 10 }] },
+    { id: 'p6', name: 'Secretariat', items: [{ k: 'i17', mid: 'm10', dur: 15 }, { k: 'i18', mid: 'm8', dur: 15 }, { k: 'i19', mid: 'm4', dur: 10 }] }
+  ];
+  var schedules = [
+    { id: 's1', pid: 'p1', tvs: ['d1', 'd2', 'd3', 'd14'], mode: 'schedule', from: '2026-12-01', to: '', days: [1, 2, 3, 4, 5], start: '07:30', end: '20:00' },
+    { id: 's2', pid: 'p6', tvs: ['d4', 'd10'], mode: 'schedule', from: '2026-11-02', to: '', days: [1, 2, 3, 4, 5], start: '08:00', end: '16:00' },
+    { id: 's3', pid: 'p4', tvs: ['d5'], mode: 'now' },
+    { id: 's4', pid: 'p5', tvs: ['d6'], mode: 'now' },
+    { id: 's5', pid: 'p1', tvs: ['d7', 'd8', 'd9'], mode: 'now' },
+    { id: 's6', pid: 'p2', tvs: ['d7', 'd8', 'd9', 'd12'], mode: 'schedule', from: '2026-12-14', to: '2027-02-14', days: [1, 2, 3, 4, 5, 6], start: '08:00', end: '18:00' },
+    { id: 's7', pid: 'p3', tvs: ['d1', 'd3', 'd11'], mode: 'schedule', from: '2026-12-14', to: '2026-12-17', days: [1, 2, 3, 4, 5, 6, 7], start: '09:00', end: '21:00' }
+  ];
+  return { devices: devices, media: media, playlists: playlists, schedules: schedules };
+}
+
+function isActive(s) {
+  if (s.mode === 'now') return true;
+  if (NOW.iso < s.from) return false;
+  if (s.to && NOW.iso > s.to) return false;
+  if (s.days.indexOf(NOW.dow) < 0) return false;
+  return NOW.min >= toMin(s.start) && NOW.min < toMin(s.end);
+}
+function nextStart(s) {
+  if (s.mode === 'now') return null;
+  for (var i = 0; i < 90; i++) {
+    var d = addDays(NOW.iso, i);
+    if (d < s.from) continue;
+    if (s.to && d > s.to) return null;
+    if (s.days.indexOf(dowOf(d)) < 0) continue;
+    if (i === 0 && NOW.min >= toMin(s.start)) continue;
+    var label = i === 0 ? 'Azi, ' + s.start : (i === 1 ? 'Mâine, ' + s.start : shortDate(d) + ', ' + s.start);
+    return { iso: d, i: i, label: label };
+  }
+  return null;
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var v = (props && props.startView) || 'login';
+    var data = seed();
+    this.fileRef = { current: null };
+    this.state = {
+      loggedIn: v !== 'login', user: v !== 'login' ? 'ana.popescu' : '', pass: '', showPass: false, loginErr: {},
+      view: v === 'login' ? 'dash' : v, devices: data.devices, media: data.media, playlists: data.playlists, schedules: data.schedules,
+      selected: [], tick: 0, mediaFilter: 'all', dropOver: false,
+      ed: null, dragIdx: null, overIdx: null, sheet: null, toast: ''
+    };
+  }
+  componentDidMount() {
+    var self = this;
+    this.timer = setInterval(function () { self.setState({ tick: self.state.tick + 1 }); }, 4000);
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastTimer); }
+
+  M(id) { var a = this.state.media; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  P(id) { var a = this.state.playlists; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  D(id) { var a = this.state.devices; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  thumb(m) {
+    if (!m) return { bg: '#111', noSrc: true, eb: '', title: '', sub: '', isVideo: false, lenLabel: '' };
+    var has = !!m.src;
+    return { bg: m.bg || '#1c1c1e', noSrc: !has, isImgSrc: has && m.kind === 'image', isVidSrc: has && m.kind === 'video', src: m.src || '',
+      eb: m.eb || (m.kind === 'video' ? 'CLIP VIDEO' : 'IMAGINE'), title: m.title || m.name, sub: m.sub || '', isVideo: m.kind === 'video', lenLabel: fmtLen(m.len || 0) };
+  }
+  plTotal(pl) { var self = this, t = 0; pl.items.forEach(function (it) { var m = self.M(it.mid); if (m) t += m.kind === 'video' ? (m.len || 0) : it.dur; }); return t; }
+  deviceNow(did) { var cur = null; this.state.schedules.forEach(function (s) { if (s.tvs.indexOf(did) >= 0 && isActive(s)) cur = s; }); return cur; }
+  deviceNext(did) {
+    var self = this, best = null;
+    this.state.schedules.forEach(function (s) {
+      if (s.tvs.indexOf(did) < 0 || isActive(s)) return;
+      var n = nextStart(s); if (!n) return;
+      var key = n.iso + s.start;
+      if (!best || key < best.key) best = { key: key, name: self.P(s.pid).name, label: n.label };
+    });
+    return best;
+  }
+  showToast(msg) {
+    var self = this;
+    clearTimeout(this.toastTimer);
+    this.setState({ toast: msg });
+    this.toastTimer = setTimeout(function () { self.setState({ toast: '' }); }, 5000);
+  }
+  go(view) { this.setState({ view: view, sheet: null }); }
+
+  /* ---------- Playlisturi ---------- */
+  openEditor(id) {
+    var pl = id ? this.P(id) : null;
+    var ed = pl ? { id: pl.id, name: pl.name, items: pl.items.map(function (it) { return { k: it.k, mid: it.mid, dur: it.dur }; }), err: '' }
+                : { id: null, name: '', items: [], err: '' };
+    this.setState({ view: 'editor', ed: ed, sheet: null });
+  }
+  updEd(patch) { this.setState({ ed: Object.assign({}, this.state.ed, patch) }); }
+  moveItem(from, to) {
+    var items = this.state.ed.items.slice();
+    if (to < 0 || to >= items.length || from === to) return;
+    var it = items.splice(from, 1)[0]; items.splice(to, 0, it);
+    this.updEd({ items: items });
+  }
+  saveEditorInner() {
+    var ed = this.state.ed, name = ed.name.trim();
+    if (!name) { this.updEd({ err: 'Dă un nume playlistului.' }); return null; }
+    if (!ed.items.length) { this.updEd({ err: 'Adaugă cel puțin o imagine sau un clip.' }); return null; }
+    var pls = this.state.playlists.slice(), id = ed.id;
+    var rec = { id: id || uid('p'), name: name, items: ed.items };
+    if (id) pls = pls.map(function (p) { return p.id === id ? rec : p; }); else pls.push(rec);
+    this.setState({ playlists: pls, ed: Object.assign({}, ed, { id: rec.id, err: '' }) });
+    return rec;
+  }
+
+  /* ---------- Pornire și programare ---------- */
+  openPlay(opts) {
+    var firstPl = this.state.playlists[0];
+    var s = Object.assign({ type: 'play', pid: firstPl ? firstPl.id : '', tvs: [], mode: 'now', from: NOW.iso, to: '', days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00', editId: null, error: '' }, opts || {});
+    this.setState({ sheet: s });
+  }
+  updSheet(patch) { this.setState({ sheet: Object.assign({}, this.state.sheet, patch, { error: '' }) }); }
+  submitPlay() {
+    var s = this.state.sheet, self = this;
+    if (!s.pid) return this.setState({ sheet: Object.assign({}, s, { error: 'Alege un playlist.' }) });
+    if (!s.tvs.length) return this.setState({ sheet: Object.assign({}, s, { error: 'Alege cel puțin un ecran.' }) });
+    if (s.mode === 'schedule') {
+      if (!s.days.length) return this.setState({ sheet: Object.assign({}, s, { error: 'Alege cel puțin o zi.' }) });
+      if (toMin(s.end) <= toMin(s.start)) return this.setState({ sheet: Object.assign({}, s, { error: 'Ora de final trebuie să fie după ora de început.' }) });
+      if (s.to && s.to < s.from) return this.setState({ sheet: Object.assign({}, s, { error: 'Data de final trebuie să fie după data de început.' }) });
+    }
+    var list = this.state.schedules.slice();
+    var rec = s.mode === 'now' ? { pid: s.pid, tvs: s.tvs.slice(), mode: 'now' }
+            : { pid: s.pid, tvs: s.tvs.slice(), mode: 'schedule', from: s.from, to: s.to, days: sorted(s.days), start: s.start, end: s.end };
+    if (s.editId) {
+      rec.id = s.editId;
+      list = list.map(function (x) { return x.id === s.editId ? rec : x; });
+    } else {
+      rec.id = uid('s');
+      if (rec.mode === 'now') {
+        list = list.map(function (x) { return x.mode === 'now' ? Object.assign({}, x, { tvs: x.tvs.filter(function (t) { return rec.tvs.indexOf(t) < 0; }) }) : x; })
+                   .filter(function (x) { return x.tvs.length; });
+      }
+      list.push(rec);
+    }
+    var pl = this.P(s.pid);
+    var msg = rec.mode === 'now'
+      ? q(pl.name) + ' rulează acum pe ' + nScreens(rec.tvs.length) + '.'
+      : 'Programare salvată: ' + q(pl.name) + ' · ' + daysLabel(rec.days) + ', ' + rec.start + '–' + rec.end + ' · ' + nScreens(rec.tvs.length) + '.';
+    this.setState({ schedules: list, sheet: null, selected: [] });
+    this.showToast(msg);
+  }
+
+  /* ---------- Media ---------- */
+  addFiles(fileList) {
+    var self = this, added = [], skipped = [];
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i], t = f.type || '';
+      var kind = t.indexOf('video') === 0 ? 'video' : (t.indexOf('image') === 0 ? 'image' : null);
+      if (!kind) { skipped.push(f.name); continue; }
+      var src = '';
+      try { src = URL.createObjectURL(f); } catch (e) { src = ''; }
+      var item = { id: uid('m'), kind: kind, name: f.name.replace(/\.[^.]+$/, ''), src: src, bg: '#1c1c1e', len: kind === 'video' ? 30 : 0, uploading: true };
+      added.push(item);
+      if (kind === 'video' && src) (function (id) {
+        var v = document.createElement('video');
+        v.preload = 'metadata';
+        v.onloadedmetadata = function () { self.setState({ media: self.state.media.map(function (m) { return m.id === id ? Object.assign({}, m, { len: Math.round(v.duration) || 30 }) : m; }) }); };
+        v.src = src;
+      })(item.id);
+    }
+    if (added.length) {
+      this.setState({ media: added.concat(this.state.media), mediaFilter: 'all', dropOver: false });
+      var ids = added.map(function (a) { return a.id; });
+      setTimeout(function () { self.setState({ media: self.state.media.map(function (m) { return ids.indexOf(m.id) >= 0 ? Object.assign({}, m, { uploading: false }) : m; }) }); }, 1400);
+      this.showToast(added.length === 1 ? 'Încărcat în Media: ' + q(added[0].name) + '.' : added.length + ' fișiere încărcate în Media.');
+    } else {
+      this.setState({ dropOver: false });
+    }
+    if (skipped.length) this.showToast(q(skipped[0]) + ' nu e imagine sau clip video, așa că nu l-am încărcat.');
+  }
+  playlistsUsing(mid) { return this.state.playlists.filter(function (p) { return p.items.some(function (it) { return it.mid === mid; }); }); }
+  doConfirm() {
+    var c = this.state.sheet, self = this;
+    if (c.act === 'delMedia') {
+      var m = this.M(c.arg);
+      var pls = this.state.playlists.map(function (p) { return Object.assign({}, p, { items: p.items.filter(function (it) { return it.mid !== c.arg; }) }); });
+      this.setState({ media: this.state.media.filter(function (x) { return x.id !== c.arg; }), playlists: pls, sheet: null });
+      this.showToast('Șters din Media: ' + q(m.name) + '.');
+    } else if (c.act === 'delPl') {
+      var p = this.P(c.arg);
+      this.setState({ playlists: this.state.playlists.filter(function (x) { return x.id !== c.arg; }), schedules: this.state.schedules.filter(function (s) { return s.pid !== c.arg; }), sheet: null, view: 'playlists', ed: null });
+      this.showToast('Playlist șters: ' + q(p.name) + '.');
+    } else if (c.act === 'cancelSch') {
+      var s = null; this.state.schedules.forEach(function (x) { if (x.id === c.arg) s = x; });
+      this.setState({ schedules: this.state.schedules.filter(function (x) { return x.id !== c.arg; }), sheet: null });
+      this.showToast((isActive(s) ? 'Oprit: ' : 'Programare anulată: ') + q(this.P(s.pid).name) + ' · ' + nScreens(s.tvs.length) + '.');
+    } else if (c.act === 'stopTvs') {
+      var tvs = c.arg;
+      var list = this.state.schedules.map(function (s) { return isActive(s) ? Object.assign({}, s, { tvs: s.tvs.filter(function (t) { return tvs.indexOf(t) < 0; }) }) : s; }).filter(function (s) { return s.tvs.length; });
+      this.setState({ schedules: list, sheet: null, selected: [] });
+      this.showToast('Oprit pe ' + nScreens(tvs.length) + '. Le poți porni oricând din nou.');
+    }
+  }
+
+  renderVals() {
+    var self = this, S = this.state;
+    var view = S.view;
+
+    /* ---------- Ecrane ---------- */
+    var devices = S.devices.map(function (d, i) {
+      var s = self.deviceNow(d.id), pl = s ? self.P(s.pid) : null, items = pl ? pl.items : [];
+      var cur = items.length ? self.M(items[S.tick % items.length].mid) : null;
+      var sel = S.selected.indexOf(d.id) >= 0;
+      var next = s ? null : self.deviceNext(d.id);
+      var nowText = !d.online
+        ? (pl ? 'Reia ' + q(pl.name) + ' când revine.' : 'Nu are nimic de rulat.')
+        : (pl ? 'Rulează ' + q(pl.name) : (next ? 'Urmează ' + q(next.name) + ' · ' + next.label : 'Alege ce rulează pe el.'));
+      return {
+        id: d.id, num: 'TV ' + (i < 9 ? '0' : '') + (i + 1), name: d.name, loc: d.loc, selected: sel, cls: sel ? 'is-sel' : '',
+        toggle: function () { var a = S.selected.slice(), k = a.indexOf(d.id); if (k >= 0) a.splice(k, 1); else a.push(d.id); self.setState({ selected: a }); },
+        showMedia: d.online && !!cur, idle: d.online && !cur, off: !d.online, t: self.thumb(cur),
+        tone: d.online ? 'success' : 'danger', pillIcon: d.online ? 'check' : 'alert', statusText: d.online ? 'Conectat' : 'Deconectat', nowText: nowText
+      };
+    });
+    var allSel = S.selected.length === S.devices.length;
+
+    /* ---------- Media ---------- */
+    var mediaList = S.media.filter(function (m) { return S.mediaFilter === 'all' || m.kind === S.mediaFilter; }).map(function (m) {
+      var used = self.playlistsUsing(m.id).length;
+      var kind = m.kind === 'video' ? 'Clip video · ' + fmtLen(m.len) : 'Imagine';
+      return {
+        id: m.id, name: m.name, t: self.thumb(m), uploading: !!m.uploading,
+        meta: kind + ' · ' + (used ? 'în ' + nPl(used) : 'nefolosit'),
+        preview: function () { self.setState({ sheet: { type: 'preview', mid: m.id } }); },
+        rename: function () { self.setState({ sheet: { type: 'rename', mid: m.id, value: m.name, error: '' } }); },
+        remove: function () { self.askDeleteMedia(m.id); }
+      };
+    });
+
+    /* ---------- Playlisturi ---------- */
+    var plCards = S.playlists.map(function (p) {
+      var act = [], nxt = null;
+      S.schedules.forEach(function (s) {
+        if (s.pid !== p.id) return;
+        if (isActive(s)) s.tvs.forEach(function (t) { if (act.indexOf(t) < 0 && self.deviceNow(t) === s) act.push(t); });
+        else { var n = nextStart(s); if (n && (!nxt || n.iso + s.start < nxt.key)) nxt = { key: n.iso + s.start, label: n.label }; }
+      });
+      var where = act.length ? 'Rulează acum pe ' + nScreens(act.length) : (nxt ? 'Programat · ' + nxt.label : 'Nu rulează pe niciun ecran');
+      return {
+        id: p.id, name: p.name, meta: nItems(p.items.length) + ' · o tură durează ' + fmtDur(self.plTotal(p)),
+        strip: p.items.slice(0, 4).map(function (it) { return { t: self.thumb(self.M(it.mid)) }; }),
+        hasMore: false, moreText: '',
+        where: where, dot: act.length ? 'var(--accent)' : (nxt ? 'var(--label-tertiary)' : 'var(--label-quaternary)'),
+        edit: function () { self.openEditor(p.id); },
+        play: function () { self.openPlay({ pid: p.id }); }
+      };
+    });
+
+    /* ---------- Editor ---------- */
+    var ed = null;
+    if (S.ed) {
+      var E = S.ed, inIds = E.items.map(function (it) { return it.mid; });
+      var total = 0;
+      var rows = E.items.map(function (it, i) {
+        var m = self.M(it.mid) || { name: 'Fișier șters', kind: 'image' };
+        total += m.kind === 'video' ? (m.len || 0) : it.dur;
+        var cls = (S.dragIdx === i ? 'is-drag ' : '') + (S.overIdx === i && S.dragIdx !== i ? 'is-over' : '');
+        return {
+          n: i + 1, name: m.name, t: self.thumb(m), cls: cls,
+          kind: m.kind === 'video' ? 'Clip video' : 'Imagine · apare',
+          isImage: m.kind !== 'video', isVideo: m.kind === 'video', len: fmtLen(m.len), dur: String(it.dur),
+          setDur: function (e) { var items = S.ed.items.slice(); items[i] = Object.assign({}, items[i], { dur: +e.target.value }); self.updEd({ items: items }); },
+          first: i === 0, last: i === E.items.length - 1,
+          up: function () { self.moveItem(i, i - 1); }, down: function () { self.moveItem(i, i + 1); },
+          remove: function () { var items = S.ed.items.slice(); items.splice(i, 1); self.updEd({ items: items }); },
+          dragStart: function (e) { try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} self.setState({ dragIdx: i }); },
+          dragOver: function (e) { e.preventDefault(); if (S.overIdx !== i) self.setState({ overIdx: i }); },
+          drop: function (e) { e.preventDefault(); var from = self.state.dragIdx; self.setState({ dragIdx: null, overIdx: null }); if (from != null) self.moveItem(from, i); }
+        };
+      });
+      ed = {
+        eyebrow: E.id ? 'Modifici playlistul' : 'Playlist nou', heading: E.name.trim() || 'Playlist nou',
+        name: E.name, onName: function (e) { self.updEd({ name: e.target.value, err: '' }); },
+        rows: rows, empty: !rows.length, total: rows.length ? nItems(rows.length) + ' · o tură durează ' + fmtDur(total) : 'Gol',
+        picks: S.media.map(function (m) {
+          var isIn = inIds.indexOf(m.id) >= 0;
+          return { name: m.name, t: self.thumb(m), isIn: isIn, notIn: !isIn,
+            add: function () { var items = self.state.ed.items.concat([{ k: uid('i'), mid: m.id, dur: 10 }]); self.updEd({ items: items, err: '' }); } };
+        }),
+        hasError: !!E.err, err: E.err, canDelete: !!E.id
+      };
+    }
+
+    /* ---------- Programări ---------- */
+    function schCard(s) {
+      var pl = self.P(s.pid), first = pl && pl.items.length ? self.M(pl.items[0].mid) : null, n = nextStart(s);
+      return {
+        id: s.id, name: pl ? pl.name : 'Playlist șters', t: self.thumb(first),
+        when: s.mode === 'now' ? 'Rulează continuu, până îl oprești' : daysLabel(s.days) + ' · ' + s.start + '–' + s.end,
+        range: s.mode === 'now' ? 'Pornit cu „Pornește acum”, fără program' : (s.to ? 'Din ' + shortDate(s.from) + ' până ' + shortDate(s.to) : 'Din ' + shortDate(s.from) + ', fără dată de final'),
+        next: n ? 'Începe ' + n.label : '',
+        tvs: s.tvs.map(function (t) { var d = self.D(t); return { name: d.online ? d.name : d.name + ' · deconectat', dot: d.online ? 'var(--accent)' : 'var(--danger)' }; }),
+        edit: function () { self.openPlay({ pid: s.pid, tvs: s.tvs.slice(), mode: s.mode, from: s.from || NOW.iso, to: s.to || '', days: s.days ? s.days.slice() : [1, 2, 3, 4, 5], start: s.start || '08:00', end: s.end || '18:00', editId: s.id }); },
+        cancel: function () {
+          var on = isActive(s);
+          self.setState({ sheet: { type: 'confirm', act: 'cancelSch', arg: s.id,
+            title: on ? 'Oprești ' + q(pl.name) + '?' : 'Anulezi programarea?',
+            msg: on ? q(pl.name) + ' nu va mai rula pe ' + nScreens(s.tvs.length) + '. Ecranele rămân libere până alegi altceva.' : q(pl.name) + ' nu va mai porni pe ' + nScreens(s.tvs.length) + '.',
+            label: on ? 'Oprește' : 'Anulează programarea' } });
+        }
+      };
+    }
+    var activeList = S.schedules.filter(isActive).map(schCard);
+    var upcoming = S.schedules.filter(function (s) { return !isActive(s) && nextStart(s); });
+    upcoming.sort(function (a, b) { var x = nextStart(a), y = nextStart(b); return (x.iso + a.start) < (y.iso + b.start) ? -1 : 1; });
+    var upcomingList = upcoming.map(schCard);
+
+    /* ---------- Sheet-uri ---------- */
+    var sh = S.sheet, ps = null, pv = null, rn = null, cf = null;
+    if (sh && sh.type === 'play') {
+      var plSel = self.P(sh.pid);
+      var allOn = sh.tvs.length === S.devices.length;
+      var range = sh.to ? 'între ' + shortDate(sh.from) + ' și ' + shortDate(sh.to) : 'începând de ' + shortDate(sh.from);
+      ps = {
+        title: sh.editId ? 'Modifică programarea' : 'Pornește pe ecrane', eyebrow: sh.editId ? 'Programare' : 'Pasul final',
+        plOpts: S.playlists.map(function (p) { return { value: p.id, label: p.name }; }), pid: sh.pid,
+        setPid: function (e) { self.updSheet({ pid: e.target.value }); },
+        allLabel: allOn ? 'Deselectează toate' : 'Selectează toate',
+        toggleAll: function () { self.updSheet({ tvs: allOn ? [] : S.devices.map(function (d) { return d.id; }) }); },
+        tiles: S.devices.map(function (d) {
+          var on = sh.tvs.indexOf(d.id) >= 0;
+          return { name: d.name, loc: d.online ? d.loc : 'Deconectat · pornește când revine', locCls: d.online ? '' : 'is-off', on: on, cls: on ? 'is-on' : '',
+            toggle: function () { var a = self.state.sheet.tvs.slice(), k = a.indexOf(d.id); if (k >= 0) a.splice(k, 1); else a.push(d.id); self.updSheet({ tvs: a }); } };
+        }),
+        mode: sh.mode, setMode: function (v) { self.updSheet({ mode: v }); },
+        isSchedule: sh.mode === 'schedule',
+        modeHint: sh.mode === 'now' ? 'Pornește imediat și se repetă până îl oprești.' : 'Alege zilele și orele. În afara lor, ecranul rămâne liber.',
+        from: sh.from, to: sh.to, start: sh.start, end: sh.end,
+        setFrom: function (e) { self.updSheet({ from: e.target.value }); }, setTo: function (e) { self.updSheet({ to: e.target.value }); },
+        setStart: function (e) { self.updSheet({ start: e.target.value }); }, setEnd: function (e) { self.updSheet({ end: e.target.value }); },
+        weekdays: function () { self.updSheet({ days: [1, 2, 3, 4, 5] }); }, everyDay: function () { self.updSheet({ days: [1, 2, 3, 4, 5, 6, 7] }); },
+        days: DAYS.map(function (w) {
+          var on = sh.days.indexOf(w.n) >= 0;
+          return { short: w.s, long: w.l, on: on, toggle: function () { var a = self.state.sheet.days.slice(), k = a.indexOf(w.n); if (k >= 0) a.splice(k, 1); else a.push(w.n); self.updSheet({ days: a }); } };
+        }),
+        summary: !sh.tvs.length ? 'Alege cel puțin un ecran de mai sus.'
+          : (sh.mode === 'now'
+            ? q(plSel ? plSel.name : '') + ' va porni acum pe ' + nScreens(sh.tvs.length) + ' și se va repeta până îl oprești.'
+            : q(plSel ? plSel.name : '') + ' va rula pe ' + nScreens(sh.tvs.length) + ', ' + (sh.days.length ? daysLabel(sh.days) : 'în nicio zi') + ', ' + sh.start + '–' + sh.end + ', ' + range + '.'),
+        hasError: !!sh.error, error: sh.error,
+        submitLabel: sh.mode === 'now' ? 'Pornește acum' : (sh.editId ? 'Salvează modificările' : 'Salvează programarea'),
+        submit: function () { self.submitPlay(); }
+      };
+    }
+    if (sh && sh.type === 'preview') {
+      var pm = self.M(sh.mid);
+      if (pm) {
+        var used = self.playlistsUsing(pm.id).map(function (p) { return q(p.name); });
+        var pt = self.thumb(pm);
+        pv = { name: pm.name, kind: pm.kind === 'video' ? 'Clip video · ' + fmtLen(pm.len) : 'Imagine', t: pt, isVidSrc: pt.isVidSrc, notVidSrc: !pt.isVidSrc,
+          meta: used.length ? 'Folosit în ' + used.join(', ') + '.' : 'Nu e folosit încă în niciun playlist.',
+          rename: function () { self.setState({ sheet: { type: 'rename', mid: pm.id, value: pm.name, error: '' } }); },
+          remove: function () { self.askDeleteMedia(pm.id); } };
+      }
+    }
+    if (sh && sh.type === 'rename') {
+      rn = { value: sh.value, error: sh.error || undefined,
+        onChange: function (e) { self.setState({ sheet: Object.assign({}, self.state.sheet, { value: e.target.value, error: '' }) }); },
+        save: function () {
+          var v = self.state.sheet.value.trim();
+          if (!v) return self.setState({ sheet: Object.assign({}, self.state.sheet, { error: 'Scrie un nume.' }) });
+          var id = self.state.sheet.mid;
+          self.setState({ media: self.state.media.map(function (m) { return m.id === id ? Object.assign({}, m, { name: v }) : m; }), sheet: null });
+          self.showToast('Redenumit: ' + q(v) + '.');
+        } };
+    }
+    if (sh && sh.type === 'confirm') cf = { title: sh.title, msg: sh.msg, label: sh.label, ok: function () { self.doConfirm(); } };
+
+    var selN = S.selected.length;
+    var mCount = S.media.length;
+
+    /* ---------- Autentificare ---------- */
+    var LE = S.loginErr || {};
+    var uname = (S.user || '').trim();
+    var pretty = uname.split(/[._\s-]+/).filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); });
+    var me = { name: pretty.length ? pretty.join(' ') : 'Profesor', initials: pretty.length ? pretty.slice(0, 2).map(function (w) { return w.charAt(0); }).join('') : 'P' };
+    var lg = {
+      user: S.user, pass: S.pass, passType: S.showPass ? 'text' : 'password', shown: S.showPass,
+      toggleLabel: S.showPass ? 'Ascunde parola' : 'Arată parola',
+      toggleShow: function () { self.setState({ showPass: !self.state.showPass }); },
+      onUser: function (e) { self.setState({ user: e.target.value, loginErr: {} }); },
+      onPass: function (e) { self.setState({ pass: e.target.value, loginErr: {} }); },
+      userErr: LE.user || undefined, passErr: LE.pass || undefined, hasError: !!LE.form, error: LE.form || ''
+    };
+
+    return {
+      yes: true, no: false, twenty: 20, eighteen: 18, thirtysix: 36,
+      isLogin: !S.loggedIn, isApp: !!S.loggedIn, lg: lg, me: me,
+      doLogin: function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var u = (self.state.user || '').trim(), p = self.state.pass || '', err = {};
+        if (!u) err.user = 'Introdu numele de utilizator.';
+        if (!p) err.pass = 'Introdu parola.';
+        if (err.user || err.pass) return self.setState({ loginErr: err });
+        self.setState({ loggedIn: true, view: 'dash', pass: '', showPass: false, loginErr: {} });
+      },
+      logout: function () {
+        self.setState({ loggedIn: false, pass: '', showPass: false, selected: [], sheet: null, ed: null, view: 'dash', loginErr: {} });
+        self.showToast('Ai ieșit din cont.');
+      },
+      isDash: view === 'dash', isMedia: view === 'media', isPlList: view === 'playlists', isEditor: view === 'editor' && !!ed, isSch: view === 'schedule',
+      nav: { dash: view === 'dash', media: view === 'media', pl: view === 'playlists' || view === 'editor', sch: view === 'schedule' },
+      tab: { dash: view === 'dash' ? 'page' : undefined, media: view === 'media' ? 'page' : undefined, pl: (view === 'playlists' || view === 'editor') ? 'page' : undefined, sch: view === 'schedule' ? 'page' : undefined },
+      goDash: function () { self.go('dash'); }, goMedia: function () { self.go('media'); }, goPl: function () { self.go('playlists'); }, goSch: function () { self.go('schedule'); },
+
+      devices: devices,
+      selectAllLabel: allSel ? 'Deselectează toate' : 'Selectează toate',
+      toggleAllDevices: function () { self.setState({ selected: allSel ? [] : S.devices.map(function (d) { return d.id; }) }); },
+      showActionBar: view === 'dash' && selN > 0 && !sh,
+      selCountText: selN === S.devices.length ? 'Toate cele 14' : String(selN),
+      selWord: selN === 1 ? 'ecran selectat' : 'ecrane selectate',
+      clearSelection: function () { self.setState({ selected: [] }); },
+      openPlayFromSelection: function () { self.openPlay({ tvs: S.selected.slice() }); },
+      openPlayBlank: function () { self.openPlay({ tvs: S.selected.slice() }); },
+      askStopSelected: function () {
+        var names = S.selected.map(function (t) { return self.D(t).name; });
+        self.setState({ sheet: { type: 'confirm', act: 'stopTvs', arg: S.selected.slice(),
+          title: 'Oprești ' + nScreens(names.length) + '?',
+          msg: names.join(', ') + ' nu vor mai afișa nimic și ies din programările care rulează acum.',
+          label: 'Oprește' } });
+      },
+
+      fileRef: this.fileRef,
+      pickFiles: function () { if (self.fileRef.current) self.fileRef.current.click(); },
+      onFileInput: function (e) { if (e.target.files && e.target.files.length) self.addFiles(e.target.files); e.target.value = ''; },
+      dropCls: S.dropOver ? 'is-over' : '',
+      onDragOver: function (e) { e.preventDefault(); if (!self.state.dropOver) self.setState({ dropOver: true }); },
+      onDragLeave: function () { self.setState({ dropOver: false }); },
+      onDrop: function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) self.addFiles(f); else self.setState({ dropOver: false }); },
+      mediaFilterOpts: [{ value: 'all', label: 'Toate' }, { value: 'image', label: 'Imagini' }, { value: 'video', label: 'Clipuri' }],
+      mediaFilter: S.mediaFilter, setMediaFilter: function (v) { self.setState({ mediaFilter: v }); },
+      mediaList: mediaList, mediaEmpty: !mediaList.length,
+      mediaCountText: mCount === 1 ? '1 fișier' : mCount + ' fișiere',
+
+      plCards: plCards, plEmpty: !plCards.length,
+      newPlaylist: function () { self.openEditor(null); },
+
+      ed: ed || { rows: [], picks: [] },
+      durOpts: [{ value: '5', label: '5 secunde' }, { value: '8', label: '8 secunde' }, { value: '10', label: '10 secunde' }, { value: '15', label: '15 secunde' }, { value: '20', label: '20 secunde' }, { value: '30', label: '30 secunde' }, { value: '60', label: '1 minut' }],
+      dragEnd: function () { self.setState({ dragIdx: null, overIdx: null }); },
+      saveEditor: function () { var r = self.saveEditorInner(); if (r) { self.setState({ view: 'playlists' }); self.showToast('Playlist salvat: ' + q(r.name) + '.'); } },
+      saveAndPlay: function () { var r = self.saveEditorInner(); if (r) { self.setState({ view: 'playlists' }); self.openPlay({ pid: r.id }); } },
+      askDeletePl: function () {
+        var E = S.ed, p = self.P(E.id), n = S.schedules.filter(function (s) { return s.pid === E.id; }).length;
+        self.setState({ sheet: { type: 'confirm', act: 'delPl', arg: E.id, title: 'Ștergi ' + q(p.name) + '?',
+          msg: n ? 'Se anulează și ' + (n === 1 ? 'programarea lui' : 'cele ' + n + ' programări ale lui') + '. Imaginile și clipurile rămân în Media.' : 'Imaginile și clipurile rămân în Media.',
+          label: 'Șterge playlistul' } });
+      },
+
+      activeList: activeList, activeEmpty: !activeList.length, activeCountText: activeList.length === 1 ? '1 playlist' : activeList.length + ' playlisturi',
+      upcomingList: upcomingList, upcomingEmpty: !upcomingList.length,
+      newSchedule: function () { self.openPlay({ mode: 'schedule' }); },
+      modeOpts: [{ value: 'now', label: 'Pornește acum' }, { value: 'schedule', label: 'Programează' }],
+
+      isPlaySheet: !!ps, ps: ps || { tiles: [], days: [], plOpts: [] },
+      isPreviewSheet: !!pv, pv: pv || { t: {} },
+      isRenameSheet: !!rn, rn: rn || {},
+      isConfirmSheet: !!cf, cf: cf || {},
+      closeSheet: function () { self.setState({ sheet: null }); },
+      hasToast: !!S.toast, toast: S.toast, closeToast: function () { self.setState({ toast: '' }); }
+    };
+  }
+
+  askDeleteMedia(mid) {
+    var m = this.M(mid), used = this.playlistsUsing(mid).map(function (p) { return q(p.name); });
+    this.setState({ sheet: { type: 'confirm', act: 'delMedia', arg: mid, title: 'Ștergi ' + q(m.name) + '?',
+      msg: used.length ? 'Va fi scos și din ' + used.join(', ') + '.' : 'Nu e folosit în niciun playlist.', label: 'Șterge' } });
+  }
+}
+</script>
+</body>
+</html>

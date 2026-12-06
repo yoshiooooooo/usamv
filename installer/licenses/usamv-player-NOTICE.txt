@@ -1,0 +1,2 @@
+USAMV Player (usamv-player.exe) - signage player supervisor for the USAMV campus screens.
+Uses Go standard library, golang.org/x/sys (BSD-3-Clause) and github.com/Microsoft/go-winio (MIT).
