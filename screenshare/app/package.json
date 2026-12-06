@@ -1,0 +1,9 @@
+{
+  "name": "usamv-screenshare",
+  "productName": "USAMV Partajează ecranul",
+  "version": "1.0.0",
+  "description": "USAMV · Partajează ecranul pe televizoarele universității",
+  "main": "main.js",
+  "private": true,
+  "license": "UNLICENSED"
+}

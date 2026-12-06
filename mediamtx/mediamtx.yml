@@ -1,0 +1,58 @@
+# MediaMTX for USAMV screen sharing.
+# Only two things face the internet: the WebRTC media port (UDP + TCP, see docker-compose.yml).
+# Signalling (WHIP from laptops, WHEP for admin previews) is NOT exposed: the USAMV web
+# container authenticates every request and proxies it here over the internal network.
+# Every action (publish/read/api) is authorised by the web container (authHTTPAddress).
+# No recording, no HLS/RTMP/SRT/MoQ: streams are forwarded as they arrive, never stored.
+
+logLevel: info
+logDestinations: [stdout]
+readTimeout: 10s
+writeTimeout: 10s
+writeQueueSize: 1024
+
+authMethod: http
+authHTTPAddress: http://web:8080/internal/mtx-auth
+authHTTPExclude: []
+
+api: true
+apiAddress: :9997
+metrics: false
+pprof: false
+playback: false
+
+# internal only: the web container reads each share once (RTSP over TCP) and remuxes it for the TVs
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtspAddress: :8554
+rtspAuthMethods: [basic]
+
+rtmp: false
+hls: false
+srt: false
+moq: false
+
+webrtc: true
+webrtcAddress: :8889
+webrtcEncryption: false
+webrtcAllowOrigins: []
+webrtcLocalUDPAddress: :8189
+# ICE over TCP as a fallback for networks that block outgoing UDP
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: false
+# public address announced to laptops/browsers (overridden by MTX_WEBRTCADDITIONALHOSTS)
+webrtcAdditionalHosts: [usamv.tune-worx.com]
+webrtcICEServers2: []
+webrtcHandshakeTimeout: 10s
+webrtcTrackGatherTimeout: 2s
+
+pathDefaults:
+  source: publisher
+  overridePublisher: false   # nobody can take over a running share
+  record: false
+  maxReaders: 20
+
+paths:
+  # one path per sharing session: s/<session id>
+  "~^s/sh[a-z0-9]{10}$": {}

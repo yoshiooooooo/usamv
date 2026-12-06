@@ -40,3 +40,9 @@ point DNS at the new server and obtain the certificate.
 2026-12-06: backup (155 MB with test media) restored into a separate instance:
 `PRAGMA integrity_check = ok`, all users, 14 devices with credentials and names, media,
 playlists and schedules present; web health check OK.
+
+## Screen sharing
+
+The sharing history, laptops and their approvals live in the same database and are included in
+`usamv backup`. No video is ever stored, so there is nothing else to back up. After a restore,
+laptops keep working (their tokens are in the database).

@@ -1,0 +1,94 @@
+/* USAMV · Partajează ecranul: panou plutitor peste desktopul Windows. Construit din tokenii NXS. */
+.desk { position: relative; width: 1440px; height: 900px; overflow: hidden; font-family: var(--font-sans); color: var(--label); background: #1b2433; }
+.wall { position: absolute; inset: 0; background: radial-gradient(90% 70% at 20% 10%, #2b3d57 0%, rgba(43,61,87,0) 60%), radial-gradient(80% 60% at 85% 90%, #213a35 0%, rgba(33,58,53,0) 60%), #151c27; }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico-22 { width: 22px; height: 22px; }
+
+/* Fereastra prezentării (doar fundal pentru context) */
+.win { position: absolute; left: 70px; top: 46px; width: 1080px; height: 742px; border-radius: 10px; overflow: hidden; background: #f3f3f3; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.7); display: flex; flex-direction: column; }
+.win-bar { height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 16px; background: #e9e9ea; color: #333; font-size: 12px; }
+.win-ctrl { display: flex; height: 100%; }
+.win-ctrl span { width: 46px; display: grid; place-items: center; color: #555; font-size: 14px; }
+.win-body { flex: 1; display: flex; align-items: center; justify-content: center; background: #d9dadc; }
+.slide { width: 960px; aspect-ratio: 16 / 9; background: #ffffff; color: #1d2a1f; padding: 56px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+.slide-eb { font-size: 14px; font-weight: 700; letter-spacing: .12em; color: #2f7a3e; }
+.slide-title { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; color: #183320; }
+.slide-cols { display: flex; gap: 40px; flex: 1; }
+.slide-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 20px; line-height: 1.35; color: #2a3a2d; flex: 1; }
+.slide-art { width: 300px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.slide-box { padding: 14px 16px; border-radius: 10px; background: #e7f2e8; color: #1f5a2c; font-size: 16px; font-weight: 600; text-align: center; }
+.slide-arrow { text-align: center; color: #2f7a3e; font-size: 20px; line-height: 1; }
+
+/* Bara de activități Windows (simplificată) */
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(28,30,36,0.92); }
+.tb-ico { width: 30px; height: 30px; border-radius: 7px; background: rgba(255,255,255,0.14); }
+.tb-ico.is-on { background: rgba(255,255,255,0.28); }
+.tb-ico.is-app { background: var(--accent); }
+.tb-clock { position: absolute; right: 16px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; font-size: 11px; line-height: 1.35; color: #fff; }
+
+/* Controlul restrâns de pe marginea dreaptă */
+.dock { position: absolute; right: 0; top: 300px; z-index: 5; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px 8px; border: 0; border-radius: 24px 0 0 24px; color: var(--label); font: inherit; cursor: pointer; }
+.dock-mark { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-hover); }
+.dock-label { font-size: 10px; font-weight: 600; color: var(--label-field); }
+.dock-arrow { color: var(--label-secondary); }
+
+/* Indicatorul de partajare activă */
+.live { position: absolute; right: 0; top: 300px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 4px; border-radius: 24px 0 0 24px; }
+.live-arrow { width: 36px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 16px; background: transparent; color: var(--label-secondary); cursor: pointer; }
+.live-words { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; min-width: 128px; }
+.live-top { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.live-sub { font-size: 12px; color: var(--label-field); }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(255,138,31,0.6); animation: sh-pulse 1.6s ease-out infinite; }
+@keyframes sh-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,138,31,0.55); } 100% { box-shadow: 0 0 0 9px rgba(255,138,31,0); } }
+.stop-x { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(180deg, #ff7a70 0%, var(--danger) 55%, #d92f25 100%); color: #000; box-shadow: inset 0 1px 1px rgba(255,255,255,0.6), 0 10px 24px -8px rgba(255,69,58,0.7); cursor: pointer; }
+.stop-x .ico { width: 22px; height: 22px; stroke-width: 3; }
+
+/* Panoul extins */
+.panel { position: absolute; right: 18px; top: 52px; z-index: 6; width: 372px; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--radius-card); }
+.handle { position: absolute; left: -32px; top: 248px; width: 32px; height: 76px; display: grid; place-items: center; border: 0; border-radius: 16px 0 0 16px; color: var(--label-field); cursor: pointer; }
+.p-head { display: flex; align-items: center; gap: 12px; }
+.p-mark { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-hover); }
+.p-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p-title { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.p-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--label-tertiary); }
+.p-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.link-btn { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--accent-hover); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.link-btn:disabled { opacity: .45; cursor: default; }
+
+.tvs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 8px 34px 8px 12px; border: 1px solid var(--field-border); border-radius: 16px; background: var(--glass-raised); color: var(--label); text-align: left; font: inherit; cursor: pointer; }
+.tv-name { font-size: 13px; line-height: 16px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tv-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--label-tertiary); }
+.tv-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.tv-tick { position: absolute; right: 9px; top: 50%; margin-top: -10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,0.35); }
+.tv.is-on { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent); }
+.tv.is-on .tv-tick { border: 0; background: var(--accent); color: var(--on-accent); }
+.tv.is-on .tv-tick .ico { width: 12px; height: 12px; stroke-width: 3.4; }
+.tv.is-off { border-style: dashed; border-color: rgba(255,255,255,0.16); background: transparent; cursor: not-allowed; }
+.tv.is-off .tv-name { color: var(--label-secondary); }
+.tv.is-off .tv-status { color: var(--danger-text); }
+.tv.is-off .tv-tick { display: none; }
+.tv.is-locked { cursor: default; }
+.tv.is-warned { border-color: var(--warning); }
+.tv-skel { min-height: 58px; border-radius: 16px; background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.05) 70%); background-size: 300% 100%; animation: sh-shimmer 1.4s linear infinite; }
+@keyframes sh-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+.spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); border-top-color: var(--accent); animation: sh-spin .9s linear infinite; }
+@keyframes sh-spin { to { transform: rotate(360deg); } }
+
+.p-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; border-top: 1px solid var(--hairline); }
+.p-sum { padding-top: 10px; font-size: 13px; color: var(--label-field); }
+.p-note { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--label-tertiary); }
+.btn-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; border: 0; border-radius: var(--radius-pill); background: linear-gradient(180deg, #ff7a70 0%, var(--danger) 55%, #d92f25 100%); color: #000; font: inherit; font-size: 15px; font-weight: 600; box-shadow: inset 0 1px 1px rgba(255,255,255,0.6), 0 10px 24px -10px rgba(255,69,58,0.7); cursor: pointer; }
+.btn-stop .ico { stroke-width: 3; }
+.down { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 2px; }
+
+.toast-wrap { position: absolute; right: 18px; top: 236px; z-index: 7; width: 360px; }
+
+/* Cadrele cu stări */
+.states { box-sizing: border-box; width: 2100px; padding: 80px; display: grid; grid-template-columns: repeat(4, 440px); column-gap: 60px; row-gap: 80px; background: #000; font-family: var(--font-sans); color: var(--label); }
+.st { display: flex; flex-direction: column; gap: 14px; }
+.st-num { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--label-tertiary); }
+.st-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.st-cap { margin: 0; font-size: 13px; color: var(--label-secondary); min-height: 36px; }
+.crop { position: relative; width: 440px; height: 900px; overflow: hidden; border-radius: 18px; border: 1px solid var(--hairline); }
+.crop-in { position: absolute; top: 0; left: -1000px; width: 1440px; height: 900px; }

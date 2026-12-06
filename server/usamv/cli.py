@@ -9,6 +9,11 @@
   enroll open [minutes] | enroll close | enroll status
   devices
   status
+  laptops                       professors' laptops (screen sharing)
+  laptops enroll open [min] | laptops enroll close | laptops revoke <id>
+  laptops remove <id>           delete a laptop and its screen-sharing history (e.g. test laptops)
+  devices revoke <id>           un-register a mini PC (it must be installed/approved again)
+  share                         active and recent screen sharing sessions
 
 Password changes never touch device credentials or streams: players keep playing.
 """
@@ -148,11 +153,66 @@ def cmd_enroll(conn, args):
 
 
 def cmd_devices(conn, args):
+    if getattr(args, "action", None) == "revoke":
+        if args.id not in config.DEVICE_IDS:
+            sys.exit("PC necunoscut (pc01 … pc14).")
+        conn.execute("UPDATE devices SET token_hash=NULL, hostname=NULL, machine_id=NULL, health=NULL, "
+                     "player_version=NULL, last_seen=NULL WHERE id=?", (args.id,))
+        db.log_event(conn, "warn", "admin", f"Acces revocat pentru {args.id.upper()} (CLI)", args.id)
+        print(f"{args.id.upper()} nu mai este înregistrat.")
+        return
     now = time.time()
     for d in conn.execute("SELECT * FROM devices ORDER BY num"):
         on = d["last_seen"] and now - d["last_seen"] < config.ONLINE_AFTER_S
         print(f"{d['id'].upper():5} {d['name'][:24]:24} {'online ' if on else 'offline'} "
               f"{'înregistrat pe ' + (d['hostname'] or '?') if d['token_hash'] else 'neînregistrat'}")
+
+
+def cmd_laptops(conn, args):
+    if args.action == "enroll":
+        if args.arg == "close":
+            db.set_setting(conn, "laptop_enroll_open_until", 0)
+            print("Înregistrarea automată a laptopurilor e închisă. Cererile noi așteaptă aprobare în Administrare.")
+        else:
+            mins = int(args.minutes or 60)
+            until = time.time() + mins * 60
+            db.set_setting(conn, "laptop_enroll_open_until", until)
+            print(f"Laptopurile instalate până la {time.strftime('%H:%M', time.localtime(until))} se aprobă automat.")
+        return
+    if args.action == "revoke":
+        n = conn.execute("UPDATE laptops SET revoked=1, token_hash=NULL WHERE id=?", (args.arg,)).rowcount
+        print("Acces revocat." if n else "Laptop necunoscut.")
+        return
+    if args.action == "remove":
+        row = conn.execute("SELECT * FROM laptops WHERE id=?", (args.arg,)).fetchone()
+        if not row:
+            sys.exit("Laptop necunoscut.")
+        sids = [r[0] for r in conn.execute("SELECT id FROM share_sessions WHERE laptop_id=?", (args.arg,))]
+        if conn.execute("SELECT COUNT(*) FROM share_sessions WHERE laptop_id=? AND status!='ended'", (args.arg,)).fetchone()[0]:
+            sys.exit("Laptopul partajează acum; oprește partajarea întâi.")
+        for sid in sids:
+            for t in ("share_session_devices", "share_events"):
+                conn.execute(f"DELETE FROM {t} WHERE session_id=?", (sid,))
+        conn.execute("DELETE FROM share_sessions WHERE laptop_id=?", (args.arg,))
+        conn.execute("DELETE FROM laptops WHERE id=?", (args.arg,))
+        conn.execute("DELETE FROM laptop_requests WHERE laptop_id=?", (args.arg,))
+        print(f"Șters: {row['name']} ({row['hostname']}) și {len(sids)} sesiuni din istoric.")
+        return
+    for r in conn.execute("SELECT * FROM laptops WHERE revoked=0 ORDER BY num"):
+        seen = time.strftime('%Y-%m-%d %H:%M', time.localtime(r['last_seen'])) if r['last_seen'] else '—'
+        print(f"{r['id']:7} {r['name'][:22]:22} {r['hostname'] or '?':18} {r['win_user'] or '':16} ultima dată {seen}")
+    for r in conn.execute("SELECT * FROM laptop_requests WHERE status='pending'"):
+        print(f"  în așteptare: {r['hostname']} ({r['win_user']}, {r['ip']}) cod {r['code']}")
+
+
+def cmd_share(conn, args):
+    for r in conn.execute("SELECT * FROM share_sessions ORDER BY created DESC LIMIT 20"):
+        tvs = ",".join(x[0].upper() for x in conn.execute(
+            "SELECT device_id FROM share_session_devices WHERE session_id=?", (r["id"],)))
+        t0 = time.strftime('%m-%d %H:%M:%S', time.localtime(r['started'] or r['created']))
+        dur = (r['ended'] or time.time()) - r['started'] if r['started'] else 0
+        print(f"{r['id']} {t0} {r['laptop_name'][:16]:16} {r['status']:8} {r['outcome'] or '':12} "
+              f"{dur:7.0f}s {tvs}  {r['end_reason'] or ''}")
 
 
 def cmd_status(conn, args):
@@ -192,14 +252,21 @@ def main(argv=None):
     p = sp.add_parser("enroll")
     p.add_argument("action", choices=["open", "close", "status"])
     p.add_argument("minutes", nargs="?", type=int, default=60)
-    sp.add_parser("devices")
+    p = sp.add_parser("devices")
+    p.add_argument("action", nargs="?", choices=["list", "revoke"], default="list")
+    p.add_argument("id", nargs="?")
     sp.add_parser("status")
+    p = sp.add_parser("laptops")
+    p.add_argument("action", nargs="?", choices=["list", "enroll", "revoke", "remove"], default="list")
+    p.add_argument("arg", nargs="?")
+    p.add_argument("minutes", nargs="?", type=int)
+    sp.add_parser("share")
     args = ap.parse_args(argv)
     if args.cmd == "user" and args.action != "list" and not args.name:
         ap.error("lipsește numele de utilizator")
     conn = db.connect()
     {"setup": cmd_setup, "user": cmd_user, "admin-password": cmd_admin_password, "sessions": cmd_sessions, "enroll": cmd_enroll,
-     "devices": cmd_devices, "status": cmd_status}[args.cmd](conn, args)
+     "devices": cmd_devices, "status": cmd_status, "laptops": cmd_laptops, "share": cmd_share}[args.cmd](conn, args)
 
 
 if __name__ == "__main__":

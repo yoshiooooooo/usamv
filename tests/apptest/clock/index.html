@@ -1,0 +1,20 @@
+<!doctype html><html><body style="margin:0;background:#ebebeb;font:600 34px DejaVu Sans,sans-serif;color:#1d2a1f;overflow:hidden">
+<canvas id="c" width="1920" height="1080" style="position:fixed;inset:0"></canvas>
+<script>
+const c = document.getElementById('c').getContext('2d'), BITS = 24, BLK = 56;
+function draw() {
+  const ms = Date.now();
+  c.fillStyle = '#ebebeb'; c.fillRect(0, 0, 1920, 1080);
+  c.fillStyle = '#183320'; c.font = '700 56px DejaVu Sans'; c.fillText('Fotosinteza: faza de lumină', 140, 260);
+  c.font = '400 32px DejaVu Sans';
+  ['Are loc în membranele tilacoidale ale cloroplastului', 'Clorofila absoarbe lumina roșie și albastră',
+   'Apa se descompune și se eliberează oxigen', 'Rezultă ATP și NADPH pentru ciclul Calvin'].forEach((t, i) => c.fillText('• ' + t, 160, 360 + i * 64));
+  c.font = '400 18px DejaVu Sans'; c.fillText('Text mic: lizibilitatea textului de 18 px pe televizor (Times 12 pt ≈ 16 px).', 160, 660);
+  c.fillStyle = '#808080'; c.fillRect(10, 10, BITS * BLK + 60, BLK + 60);
+  const v = ms & 0xFFFFFF;
+  for (let i = 0; i < BITS; i++) { c.fillStyle = (v >> (BITS - 1 - i)) & 1 ? '#fff' : '#000'; c.fillRect(40 + i * BLK, 40, BLK, BLK); }
+  const x = (ms / 8) % 1600; c.fillStyle = '#2f7a3e'; c.fillRect(160 + x, 760, 140, 100);
+  requestAnimationFrame(draw);
+}
+draw();
+</script></body></html>

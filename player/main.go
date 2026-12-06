@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	Version        = "1.0.3"
+	Version        = "1.1.0"
 	ExitUserClosed = 10 // "Close stream" chosen: do not restart until next login / manual launch
 	ExitStop       = 0
 )

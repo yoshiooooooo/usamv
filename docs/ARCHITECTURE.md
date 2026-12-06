@@ -61,10 +61,26 @@ stall detection (25 s) → reload with backoff (2–10 s) → mpv restart if rel
 per-request I/O timeout 15 s, right-click OSD menu, `SetThreadExecutionState` against sleep,
 job object so mpv never outlives it, exit code 10 for "Close stream" so the watchdog stops.
 
+## Live screen sharing (laptops)
+
+See [SCREENSHARE.md](SCREENSHARE.md). Laptop app (Electron: WGC/DXGI capture, hardware H.264,
+Opus loopback audio, WebRTC congestion control) → WHIP, authorised and proxied by `usamv-web` →
+MediaMTX (packet forwarding, no decoding) → one internal RTSP read + `ffmpeg -c copy` to MPEG-TS
+per share → in-process fan-out to the selected TVs (`/share/<session>/<pc>.ts`, device token;
+new or lagging viewers start at the next key frame – MediaMTX requests one every 2 s). Player 1.1
+learns its current source from `/api/device/play` (long poll). Resolution order per TV:
+test mode › live share › schedule. Admin previews: WHEP from MediaMTX (same stream).
+Liveness: no media for `share_timeout_s` (10 s) or no app heartbeat for 30 s → session ended,
+TVs released. Sessions/TV intervals/events are stored in `share_sessions`, `share_session_devices`,
+`share_events` (metadata only), finalised at start-up if the server stopped mid-share.
+
 ## Security summary
 
 Panel: scrypt hashes, secure cookies, CSRF header + same-origin check, CSP, login rate
 limiting, roles. Devices: per-device random 256-bit tokens (stored hashed), enrollment by
 approval or time-limited window, no shared secret in the installer, revocation in Administrare.
 Containers: non-root, read-only rootfs, no capabilities, renderer without network, ports on
-localhost only behind nginx/TLS.
+localhost only behind nginx/TLS (except the WebRTC media port 8189 of MediaMTX, whose HTTP/RTSP
+interfaces stay internal; every publish/read is authorised by the web container).
+Laptops: per-laptop/per-user tokens (DPAPI-encrypted on Windows), enrollment by approval or
+time-limited window, server-side TV conflict checks, no recording.

@@ -20,14 +20,21 @@
 | `/opt/usamv` | the whole project |
 | `/usr/local/bin/usamv` → `/opt/usamv/scripts/usamv` | management command |
 
-No firewall rule was changed (ufw is inactive). Containers publish only `127.0.0.1:8130`.
+| `/opt/usamv/mediamtx/mediamtx.yml`, container `usamv-mediamtx-1` (2026-12-06) | screen sharing: WebRTC ingest/previews |
+| nginx site: `location = /screenshare` (laptop app download) and `location ^~ /internal/ { return 404; }` (2026-12-06) | same file as above, no other nginx file touched |
+
+No firewall rule was changed (ufw is inactive). Containers publish only `127.0.0.1:8130` and,
+for screen sharing, the WebRTC media port **8189 UDP + TCP** on all interfaces
+(`USAMV_WEBRTC_PORT`, MediaMTX). If the hosting provider has a cloud firewall, allow inbound
+UDP+TCP 8189 there; laptops need outgoing UDP or TCP 8189.
 The renderer container has **no network at all** (`network_mode: none`).
 
 ## Containers
 
 | Service | Role | Limits (`.env`) | Restart / health |
 |---|---|---|---|
-| `web` | panel, API, live HLS, scheduler, monitoring | 1 CPU, 384 MB (uses ~145 MB, ~3 % CPU with 14 streams) | `unless-stopped`, HTTP health check |
+| `web` | panel, API, live HLS, scheduler, monitoring, screen-sharing sessions + remux to TVs | 1 CPU, 512 MB (uses ~145 MB, ~3 % CPU with 14 streams; +~5 % per active share) | `unless-stopped`, HTTP health check |
+| `mediamtx` | WebRTC WHIP ingest from laptops, WHEP admin previews (bluenviron/mediamtx 1.21.4) | 1 CPU, 256 MB (uses ~40 MB, ~3 % CPU) | `unless-stopped`; watched by `web` (event log + Administrare) |
 | `renderer` | media prep + playlist rendering (ffmpeg, `nice 10`) | 2 CPUs, 2 GB (peak measured 621 MB) | `unless-stopped`, heartbeat health check |
 
 Both run as an unprivileged user, read-only root filesystem, all capabilities dropped.

@@ -7,7 +7,7 @@
 #   usamv admin-password             separate password for the Administrare tab (interactive)
 #   usamv sessions revoke [<name>]   log everyone (or one user) out
 #   usamv enroll open [min] | close | status   mini PC registration window
-#   usamv devices | status
+#   usamv devices [revoke <pc>] | status | laptops [enroll open [min] | enroll close | revoke <id> | remove <id>] | share
 #   usamv up | down | restart | logs [svc] | ps | update
 #   usamv backup [dir] | restore <file.tar.gz>
 set -euo pipefail
@@ -21,7 +21,7 @@ cli() {
 }
 
 case "$cmd" in
-  setup|user|admin-password|sessions|enroll|devices|status) cli "$cmd" "$@" ;;
+  setup|user|admin-password|sessions|enroll|devices|status|laptops|share) cli "$cmd" "$@" ;;
   up)       "${DC[@]}" up -d ;;
   down)     "${DC[@]}" down ;;
   restart)  "${DC[@]}" restart "$@" ;;

@@ -12,3 +12,8 @@
 /tests/.e2e/
 __pycache__/
 *.pyc
+/screenshare/vendor/*.zip
+/screenshare/vendor/rcedit-x64.exe
+/screenshare/vendor/SHASUMS256.txt
+/screenshare/build/
+/screenshare/launcher/build/

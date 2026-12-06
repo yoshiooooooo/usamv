@@ -397,6 +397,7 @@
         if (!d.enrolled) nowText = 'Player-ul nu e instalat încă pe acest PC.';
         else if (!d.online) nowText = cur ? 'Reia ' + q(cur.name) + ' când revine.' : 'Nu are nimic de rulat.';
         else if (cur && cur.test) nowText = 'Mod test · afișează numele ecranului';
+        else if (d.share && !d.share.starting) nowText = 'Partajare ecran live · ' + d.share.laptop;
         else if (d.preparing) nowText = (d.preparing.status === 'failed' ? q(d.preparing.name) + ' nu a putut fi pregătit.' : 'Se pregătește ' + q(d.preparing.name) + ' · ' + pct(d.preparing.progress));
         else if (cur) nowText = 'Rulează ' + q(cur.name) + (cur.item ? ' · ' + cur.item : '');
         else if (d.next) nowText = 'Urmează ' + q(d.next.name) + ' · ' + nextLabel(d.next.ts, D.now);
@@ -406,7 +407,8 @@
         return html`<button key=${d.id} type="button" className=${'dev-card nx-glass nx-press ' + (sel ? 'is-sel' : '')} aria-pressed=${sel} onClick=${toggle}>
           <span className="dev-check"><${N.Checkbox} checked=${sel} /></span>
           <${Thumb} t=${t || { bg: '#111' }} len=${true}>
-            ${d.online && !cur ? html`<span className="thumb-state"><strong>Nu rulează nimic</strong>Ecranul e pornit și așteaptă un playlist.</span>` : null}
+            ${d.online && d.share && !d.share.starting && !(cur && cur.test) ? html`<span className="thumb-state thumb-live"><strong><span className="live-dot"></span>Partajare ecran live</strong>${d.share.laptop} · playlistul revine la final</span>` : null}
+            ${d.online && !cur && !(d.share && !d.share.starting) ? html`<span className="thumb-state"><strong>Nu rulează nimic</strong>Ecranul e pornit și așteaptă un playlist.</span>` : null}
             ${!d.online ? html`<span className="thumb-state thumb-off"><strong>${d.enrolled ? 'Ecranul nu răspunde' : 'Neinstalat'}</strong>${d.enrolled ? 'Verifică dacă televizorul și mini PC-ul sunt pornite.' : 'Instalează USAMV Player pe PC ' + String(d.num).padStart(2, '0') + '.'}</span>` : null}
           <//>
           <span className="dev-body">
@@ -836,6 +838,226 @@
     });
   }
 
+  /* ---------- Partajare ecran (laptopuri profesori): previzualizări live + istoric ---------- */
+  var fDT = new Intl.DateTimeFormat('ro-RO', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  var fT = new Intl.DateTimeFormat('ro-RO', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  var fDay = new Intl.DateTimeFormat('ro-RO', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  function tOf(ts) { return ts ? fT.format(new Date(ts * 1000)) : '—'; }
+  function dtOf(ts) { return ts ? fDT.format(new Date(ts * 1000)).replace(',', '') : '—'; }
+  function hms(s) { s = Math.max(0, Math.round(s || 0)); var hh = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (hh ? hh + ' h ' : '') + (hh || m ? m + ' min ' : '') + (hh ? '' : x + ' s'); }
+  function nTvs(n) { return n === 1 ? '1 televizor' : n + ' televizoare'; }
+  var HEALTH = { good: ['success', 'Bună'], fair: ['warning', 'Acceptabilă'], poor: ['danger', 'Slabă'], connecting: ['neutral', 'Se conectează'] };
+
+  // WHEP: receive the professor's incoming stream from the server (nothing is re-encoded)
+  function whepOpen(sid) {
+    var pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), stream = new MediaStream(), loc = null, closed = false;
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = function (e) { stream.addTrack(e.track); };
+    var close = function () {
+      if (closed) return; closed = true;
+      try { pc.close(); } catch (e) { /* */ }
+      if (loc) fetch(loc, { method: 'DELETE', headers: { 'X-USAMV': '1' }, credentials: 'same-origin' }).catch(function () {});
+    };
+    var ready = pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
+      return new Promise(function (res) { if (pc.iceGatheringState === 'complete') return res(); var t = setTimeout(res, 1500); pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+    }).then(function () {
+      return fetch('/api/admin/share/' + sid + '/whep', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/sdp', 'X-USAMV': '1' }, body: pc.localDescription.sdp });
+    }).then(function (r) {
+      if (r.status !== 201) throw new Error('preview ' + r.status);
+      loc = r.headers.get('Location');
+      return r.text();
+    }).then(function (sdp) { if (closed) throw new Error('closed'); return pc.setRemoteDescription({ type: 'answer', sdp: sdp }); })
+      .then(function () { return stream; });
+    return { ready: ready, close: close, pc: pc, stream: stream };
+  }
+
+  // One preview per session; connects only while visible on screen, released when hidden/left
+  function SharePreview(p) {
+    var box = React.useRef(null), vid = React.useRef(null), conn = React.useRef(null);
+    var st = React.useState('idle'), status = st[0], setStatus = st[1];
+    React.useEffect(function () {
+      var visible = false;
+      var stop = function () { if (conn.current) { conn.current.close(); conn.current = null; } if (vid.current) vid.current.srcObject = null; setStatus('idle'); if (p.onStream) p.onStream(null); };
+      var start = function () {
+        if (conn.current || document.hidden || !visible) return;
+        var c = conn.current = whepOpen(p.sid);
+        setStatus('loading');
+        c.ready.then(function (s) { if (conn.current !== c) return; if (vid.current) vid.current.srcObject = s; setStatus('on'); if (p.onStream) p.onStream(s); })
+          .catch(function () { if (conn.current === c) { c.close(); conn.current = null; setStatus('error'); } });
+      };
+      var io = new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) start(); else stop(); }, { threshold: 0.15 });
+      io.observe(box.current);
+      var vis = function () { if (document.hidden) stop(); else start(); };
+      document.addEventListener('visibilitychange', vis);
+      return function () { io.disconnect(); document.removeEventListener('visibilitychange', vis); stop(); };
+    }, [p.sid]);
+    return html`<button type="button" ref=${box} className="sh-prev nx-press" onClick=${p.onOpen} aria-label="Mărește previzualizarea">
+      <video ref=${vid} muted autoPlay playsInline></video>
+      ${status !== 'on' ? html`<span className="sh-prev-state">${status === 'error' ? 'Previzualizarea nu e disponibilă' : 'Se încarcă previzualizarea…'}</span>` : null}
+      <span className="sh-prev-zoom"><${N.Icon} name="eye" size=${14} />Mărește</span>
+    </button>`;
+  }
+
+  function BigPreview(p) {
+    var vid = React.useRef(null), own = React.useRef(null);
+    var mu = React.useState(true), muted = mu[0], setMuted = mu[1];
+    React.useEffect(function () {
+      if (p.stream) { vid.current.srcObject = p.stream; return function () {}; }
+      var c = own.current = whepOpen(p.sid);    // the small preview was not loaded: open one now
+      c.ready.then(function (s) { if (vid.current) vid.current.srcObject = s; }).catch(function () {});
+      return function () { c.close(); };
+    }, [p.sid]);
+    return html`<div className="pv"><video ref=${vid} className="pv-video" muted=${muted} autoPlay playsInline controls></video>
+      <div className="adm-actions"><${N.Button} variant="glass" size="sm" onClick=${function () { setMuted(!muted); }}>${muted ? 'Pornește sunetul' : 'Oprește sunetul'}<//><span className="pv-meta">Imaginea primită de televizoare, în timp real. Sunetul e oprit implicit.</span></div></div>`;
+  }
+
+  class LiveShares extends React.Component {
+    constructor(p) { super(p); this.state = { d: null, err: '' }; this.streams = {}; }
+    componentDidMount() { var self = this; this.load(); this.t = setInterval(function () { if (!document.hidden) self.load(); }, 2000); }
+    componentWillUnmount() { clearInterval(this.t); }
+    load() { var self = this; api('GET', '/api/admin/share/live').then(function (d) { self.setState({ d: d, err: '' }); }).catch(function (e) { if (!self.props.admin.locked(e)) self.setState({ err: e.message }); }); }
+    stop(s) {
+      var self = this, app = this.props.app;
+      if (!window.confirm('Oprești partajarea de pe ' + s.laptop + '? Televizoarele revin imediat la programul lor, iar profesorul vede un mesaj.')) return;
+      api('POST', '/api/admin/share/' + s.id + '/stop', {}).then(function () { app.showToast('Partajare oprită. Televizoarele revin la programul lor.'); self.load(); app.refresh(); }).catch(function (e) { app.showToast(e.message); });
+    }
+    enlarge(s) {
+      var self = this, app = this.props.app;
+      api('POST', '/api/admin/share/' + s.id + '/preview', {}).catch(function () {});
+      app.setState({ sheet: { type: 'admin', render: function () {
+        return html`<${N.Sheet} title=${s.laptop + ' · ' + nTvs(s.devices.length)} eyebrow="Partajare live" onClose=${function () { app.setState({ sheet: null }); }}>
+          <${BigPreview} sid=${s.id} stream=${self.streams[s.id]} />
+        <//>`; } } });
+    }
+    render() {
+      var self = this, d = this.state.d;
+      if (!d) return html`<div className="empty">${this.state.err || 'Se încarcă…'}</div>`;
+      var head = d.mtx_ok === false ? html`<${N.Alert} tone="danger">Serverul video pentru partajare (MediaMTX) nu răspunde: ${d.mtx_err}<//>` : null;
+      if (!d.sessions.length) return html`<div>${head}<div className="empty">Niciun profesor nu partajează acum. Previzualizările apar aici doar cât timp un laptop transmite.</div></div>`;
+      return html`<div>${head}<div className="sh-grid">${d.sessions.map(function (s) {
+        var hl = HEALTH[s.health] || HEALTH.connecting;
+        return html`<div key=${s.id} className="sh-card nx-glass">
+          <${SharePreview} sid=${s.id} onOpen=${function () { self.enlarge(s); }} onStream=${function (st) { self.streams[s.id] = st; }} />
+          <div className="sh-body">
+            <div className="sh-top"><strong className="sh-name">${s.laptop}</strong><${N.Pill} tone=${s.status === 'live' ? 'success' : 'neutral'} icon=${s.status === 'live' ? 'check' : 'clock'}>${s.status === 'live' ? 'Live' : 'Pornește'}<//></div>
+            <span className="adm-sub">${s.hostname || ''}${s.user ? ' · ' + s.user : ''} · sesiune ${s.id}</span>
+            <div className="sh-kv">
+              <span>Început</span><strong>${tOf(s.started || s.created)}</strong>
+              <span>Durată</span><strong>${hms(s.duration_s)}</strong>
+              <span>Televizoare</span><strong>${s.connected} / ${s.devices.length} conectate</strong>
+              <span>Imagine</span><strong>${s.width ? s.width + '×' + s.height : '—'}${s.fps != null ? ' · ' + s.fps + ' cadre/s' : ''}</strong>
+              <span>Bitrate</span><strong>${s.kbps != null ? s.kbps + ' kbps' : '—'}${s.target_kbps ? ' / max ' + s.target_kbps : ''}</strong>
+              <span>Conexiune</span><strong><span className=${'adm-dot ' + (s.health === 'good' ? 'ok' : s.health === 'fair' ? 'warn' : s.health === 'poor' ? 'bad' : '')}></span>${hl[1]}${s.rtt_ms != null ? ' · ' + s.rtt_ms + ' ms' : ''}${s.ice ? ' · ' + s.ice : ''}</strong>
+              <span>Codare</span><strong>${s.encoder || '—'}${s.hw === true ? ' (hardware)' : s.hw === false ? ' (software)' : ''}</strong>
+            </div>
+            ${s.problems && s.problems.length && s.health !== 'connecting' ? html`<span className="adm-sub sh-warn">${s.problems.join(' · ')}</span>` : null}
+            ${s.excluded === 'visible' ? html`<span className="adm-sub sh-warn">Atenție: panoul aplicației apare în imaginea trimisă (excluderea de la captură nu funcționează pe acest laptop).</span>` : null}
+            <div className="sh-tvs">${s.devices.map(function (t) { return html`<span key=${t.id} className=${'sh-tv ' + (t.connected ? 'on' : '')}>${t.name}</span>`; })}</div>
+            <${N.Button} variant="outline" onClick=${function () { self.stop(s); }}>Oprește partajarea<//>
+          </div>
+        </div>`;
+      })}</div></div>`;
+    }
+  }
+
+  class ShareHistory extends React.Component {
+    constructor(p) { super(p); this.state = { f: { from: '', to: '', laptop: '', tv: '', status: '', q: '', sort: 'start', order: 'desc' }, page: 1, d: null, err: '', busy: false }; }
+    componentDidMount() { this.load(); }
+    qs(extra) {
+      var f = this.state.f, o = Object.assign({}, f, extra || {}), parts = [];
+      Object.keys(o).forEach(function (k) { if (o[k] !== '' && o[k] != null) parts.push(k + '=' + encodeURIComponent(o[k])); });
+      return parts.join('&');
+    }
+    load(page) {
+      var self = this, pg = page || this.state.page;
+      this.setState({ busy: true });
+      api('GET', '/api/admin/share/history?' + this.qs({ page: pg, per: 25 })).then(function (d) { self.setState({ d: d, page: pg, busy: false, err: '' }); })
+        .catch(function (e) { if (!self.props.admin.locked(e)) self.setState({ err: e.message, busy: false }); });
+    }
+    set(k, v) { var self = this, f = Object.assign({}, this.state.f); f[k] = v; this.setState({ f: f }, function () { clearTimeout(self.qt); self.qt = setTimeout(function () { self.load(1); }, k === 'q' ? 350 : 0); }); }
+    open(id) {
+      var app = this.props.app;
+      api('GET', '/api/admin/share/session/' + id).then(function (s) {
+        var EV = { created: 'Cerere de partajare', publishing: 'Conexiune video acceptată', live: 'Transmisie pornită', tv_connected: 'Televizor conectat', tv_disconnected: 'Televizor deconectat', admin_stop: 'Oprită de administrator', admin_preview: 'Previzualizare mărită', ended: 'Încheiată' };
+        app.setState({ sheet: { type: 'admin', render: function () {
+          return html`<${N.Sheet} title=${s.laptop_name + ' · ' + dtOf(s.started || s.created).slice(0, 10)} eyebrow=${'Sesiune ' + s.id} onClose=${function () { app.setState({ sheet: null }); }}>
+            <div className="ps sh-detail">
+              <div className="sh-kv">
+                <span>Laptop</span><strong>${s.laptop_name} (${s.laptop_id})${s.hostname ? ' · ' + s.hostname : ''}</strong>
+                <span>Utilizator</span><strong>${s.win_user || '—'} <span className="adm-sub">(cont Windows raportat de aplicație)</span></strong>
+                <span>Început</span><strong>${dtOf(s.started)}</strong>
+                <span>Sfârșit</span><strong>${dtOf(s.ended)}</strong>
+                <span>Durată</span><strong>${hms(s.duration_s)}</strong>
+                <span>Stare</span><strong>${s.outcome_label}${s.ok === true ? ' · reușită' : s.ok === false ? ' · cu probleme' : ''}</strong>
+                <span>Motiv</span><strong>${s.end_reason || '—'}${s.ended_by ? ' (' + s.ended_by + ')' : ''}</strong>
+                <span>Imagine</span><strong>${s.stats.width ? s.stats.width + '×' + s.stats.height : '—'}${s.stats.fps ? ' · ' + s.stats.fps + ' cadre/s' : ''}${s.stats.encoder ? ' · ' + s.stats.encoder : ''}</strong>
+                <span>Date primite</span><strong>${fmtBytes(s.bytes_in)}</strong>
+                <span>IP</span><strong>${s.ip || '—'} · aplicația ${s.app_version || '?'}</strong>
+              </div>
+              <h3 className="sh-h3">Televizoare</h3>
+              ${s.devices.map(function (t) { return html`<div key=${t.id} className="adm-req"><span><strong>${t.name}</strong> <span className="adm-sub">${t.id.toUpperCase()}</span></span><span className="adm-sub">${t.first_connected ? (t.connected_now ? 'conectat din ' + tOf(t.first_connected) : 'conectat ' + tOf(t.first_connected) + ' – ' + tOf(t.last_disconnected) + ' · ' + hms(t.connected_s)) : (s.status === 'ended' ? 'nu s-a conectat' : 'se conectează…')}</span></div>`; })}
+              ${s.errors.length ? html`<h3 className="sh-h3">Erori</h3><div className="adm-log">${s.errors.map(function (e, i) { return html`<div key=${i} className="adm-ev adm-ev-warn">${e}</div>`; })}</div>` : null}
+              <h3 className="sh-h3">Cronologie</h3>
+              <div className="adm-log">${(s.events || []).map(function (e, i) { return html`<div key=${i} className="adm-ev"><span className="adm-sub">${tOf(e.ts)}</span> ${EV[e.event] || e.event}${e.device_id ? ' · ' + e.device_id.toUpperCase() : ''}${e.username ? ' · ' + e.username : ''}${e.detail ? ' · ' + e.detail : ''}</div>`; })}</div>
+            </div>
+          <//>`; } } });
+      }).catch(function (e) { app.showToast(e.message); });
+    }
+    render() {
+      var self = this, S = this.state, d = S.d, f = S.f, app = this.props.app;
+      var devs = app.state.data ? app.state.data.devices : [];
+      var opt = function (v, l) { return { value: v, label: l }; };
+      var filters = html`<div className="sh-filters">
+        <${N.Field} label="De la"><input className="nx-input" type="date" value=${f.from} onChange=${function (e) { self.set('from', e.target.value); }} /><//>
+        <${N.Field} label="Până la"><input className="nx-input" type="date" value=${f.to} onChange=${function (e) { self.set('to', e.target.value); }} /><//>
+        <${N.Field} label="Laptop"><${N.Select} value=${f.laptop} options=${[opt('', 'Toate')].concat((d ? d.laptops : []).map(function (l) { return opt(l.id, l.name + (l.hostname ? ' · ' + l.hostname : '')); }))} onChange=${function (e) { self.set('laptop', e.target.value); }} /><//>
+        <${N.Field} label="Televizor"><${N.Select} value=${f.tv} options=${[opt('', 'Toate')].concat(devs.map(function (t) { return opt(t.id, 'PC ' + String(t.num).padStart(2, '0') + ' · ' + t.name); }))} onChange=${function (e) { self.set('tv', e.target.value); }} /><//>
+        <${N.Field} label="Stare"><${N.Select} value=${f.status} options=${[opt('', 'Toate'), opt('active', 'Active acum'), opt('ok', 'Reușite'), opt('problem', 'Cu probleme'), opt('completed', 'Încheiate de profesor'), opt('admin', 'Oprite de administrator'), opt('disconnected', 'Deconectate'), opt('failed', 'Nu au pornit'), opt('interrupted', 'Întrerupte (server)')]} onChange=${function (e) { self.set('status', e.target.value); }} /><//>
+        <${N.Field} label="Ordonează"><${N.Select} value=${f.sort + ':' + f.order} options=${[opt('start:desc', 'Început, cele mai noi'), opt('start:asc', 'Început, cele mai vechi'), opt('end:desc', 'Sfârșit, cele mai noi'), opt('duration:desc', 'Durată, cele mai lungi'), opt('duration:asc', 'Durată, cele mai scurte')]} onChange=${function (e) { var p = e.target.value.split(':'); var nf = Object.assign({}, self.state.f, { sort: p[0], order: p[1] }); self.setState({ f: nf }, function () { self.load(1); }); }} /><//>
+        <${N.Field} label="Caută"><input className="nx-input" type="search" placeholder="laptop, utilizator, televizor, ID…" value=${f.q} onChange=${function (e) { self.set('q', e.target.value); }} /><//>
+      </div>`;
+      var actions = html`<div className="adm-actions"><${N.Button} variant="glass" href=${'/api/admin/share/history.csv?' + this.qs()} download="">Exportă CSV<//><${N.Button} variant="outline" onClick=${function () { self.setState({ f: { from: '', to: '', laptop: '', tv: '', status: '', q: '', sort: 'start', order: 'desc' } }, function () { self.load(1); }); }}>Șterge filtrele<//>${S.busy ? html`<span className="adm-sub">Se încarcă…</span>` : null}</div>`;
+      if (!d) return html`<div className="adm-panel nx-glass">${filters}${actions}<div className="empty">${S.err || 'Se încarcă…'}</div></div>`;
+      var groups = [], cur = null, grouped = f.sort === 'start';
+      d.items.forEach(function (s) {
+        var day = fIso.format(new Date((s.started || s.created) * 1000));
+        if (!grouped) { if (!cur) { cur = { day: null, items: [] }; groups.push(cur); } cur.items.push(s); return; }
+        if (!cur || cur.day !== day) { cur = { day: day, items: [] }; groups.push(cur); }
+        cur.items.push(s);
+      });
+      var pages = Math.max(1, Math.ceil(d.total / d.per));
+      var statusTone = function (s) { return s.status !== 'ended' ? 'success' : (s.ok ? 'neutral' : 'danger'); };
+      return html`<div className="adm-panel nx-glass sh-hist">${filters}${actions}
+        ${!d.items.length ? html`<div className="empty">Nicio sesiune${f.from || f.to || f.laptop || f.tv || f.status || f.q ? ' pentru filtrele alese' : ' de partajare încă'}.</div>` : null}
+        ${groups.map(function (g) {
+          var sm = g.day ? d.days[g.day] : null;
+          return html`<div key=${g.day || 'all'} className="sh-day">
+            ${g.day ? html`<div className="sh-day-head"><strong>${(function (t) { return t.charAt(0).toUpperCase() + t.slice(1); })(fDay.format(new Date((g.items[0].started || g.items[0].created) * 1000)))}</strong>
+              ${sm ? html`<span className="adm-sub">${sm.sessions} ${sm.sessions === 1 ? 'sesiune' : 'sesiuni'} · ${hms(sm.total_s)} în total · ${sm.laptops} ${sm.laptops === 1 ? 'laptop' : 'laptopuri'}${sm.top_tvs.length ? ' · cele mai folosite: ' + sm.top_tvs.map(function (x) { return x[0] + ' (' + x[1] + ')'; }).join(', ') : ''}${sm.problems ? ' · ' + sm.problems + ' cu probleme' : ''}</span>` : null}</div>` : null}
+            <div className="adm-table-wrap"><table className="adm-table sh-table">
+              <thead><tr><th>Data</th><th>Laptop</th><th>Început</th><th>Sfârșit</th><th>Durată</th><th>Televizoare</th><th>Stare</th></tr></thead>
+              <tbody>${g.items.map(function (s) {
+                return html`<tr key=${s.id} className="sh-row" onClick=${function () { self.open(s.id); }} tabIndex="0" onKeyDown=${function (e) { if (e.key === 'Enter') self.open(s.id); }}>
+                  <td>${dtOf(s.started || s.created).slice(0, 10)}</td>
+                  <td><strong>${s.laptop_name}</strong><br/><span className="adm-sub">${s.win_user || s.hostname || ''}</span></td>
+                  <td>${tOf(s.started)}</td><td>${s.status === 'ended' ? tOf(s.ended) : 'în curs'}</td><td>${s.started ? hms(s.duration_s) : '—'}</td>
+                  <td>${s.devices.map(function (t) { return t.name; }).join(', ')}</td>
+                  <td><${N.Pill} tone=${statusTone(s)}>${s.outcome_label || 'Activă'}<//>${s.end_reason && !s.ok ? html`<br/><span className="adm-sub">${s.end_reason}</span>` : null}</td>
+                </tr>`;
+              })}</tbody>
+            </table></div>
+          </div>`;
+        })}
+        <div className="adm-actions sh-pages">
+          <${N.Button} variant="glass" size="sm" disabled=${S.page <= 1} onClick=${function () { self.load(S.page - 1); }}>Înapoi<//>
+          <span className="adm-sub">Pagina ${S.page} din ${pages} · ${d.total} ${d.total === 1 ? 'sesiune' : 'sesiuni'}</span>
+          <${N.Button} variant="glass" size="sm" disabled=${S.page >= pages} onClick=${function () { self.load(S.page + 1); }}>Înainte<//>
+        </div>
+      </div>`;
+    }
+  }
+
   class Admin extends React.Component {
     constructor(p) { super(p); this.state = { d: null, err: '', lock: null, pw: '', pwErr: '', busy: false, show: false }; }
     componentDidMount() { var self = this; this.load(); this.t = setInterval(function () { if (!document.hidden && !self.state.lock) self.load(); }, 5000); }
@@ -883,6 +1105,35 @@
           <${N.Button} variant="accent" size="lg" type="submit" disabled=${S.busy}>${S.busy ? 'Se verifică…' : 'Deblochează'}<//>
           <p className="adm-sub">Rămâne deblocată 30 de minute de la ultima folosire. Parola se schimbă pe server cu „usamv admin-password”.</p>
         </form></section>`;
+    }
+    renderLaptops(d) {
+      var self = this, sh = d.share || { laptops: [], requests: [] }, app = this.props.app;
+      var open = (sh.enroll_open_until || 0) > d.now;
+      return html`<div className="adm-panel nx-glass">
+        <p className="adm-p">Aplicația „USAMV · Partajează ecranul” se instalează pe laptopurile profesorilor. Fiecare laptop (și fiecare cont Windows) e aprobat o singură dată. ${open ? 'Înregistrarea automată e deschisă până la ' + hmOf(sh.enroll_open_until) + ': laptopurile instalate acum se aprobă singure.' : 'Un laptop nou apare mai jos cu un cod de 4 cifre, afișat și pe laptop.'}</p>
+        <div className="adm-actions">
+          ${open ? html`<${N.Button} variant="outline" onClick=${function () { self.act('POST', '/api/admin/laptops/window', { minutes: 0 }, 'Înregistrarea laptopurilor e închisă.'); }}>Închide înregistrarea<//>`
+            : html`<${N.Button} variant="accent" onClick=${function () { self.act('POST', '/api/admin/laptops/window', { minutes: 120 }, 'Înregistrare automată a laptopurilor deschisă 2 ore.'); }}>Deschide înregistrarea pentru 2 ore<//>`}
+          <${N.Button} variant="glass" href="/screenshare" download="USAMV-ScreenShare-Setup.exe">Descarcă instalatorul pentru laptopuri<//>
+          <span className="adm-sub">sau pe laptop: ${location.host}/screenshare</span>
+        </div>
+        ${sh.requests.map(function (r) { return html`<div key=${r.id} className="adm-req">
+          <span><strong>${r.hostname || '?'}</strong> · ${r.win_user || ''} · ${r.ip} · cod <strong>${r.code}</strong></span>
+          <span className="adm-actions"><${N.Button} variant="outline" size="sm" onClick=${function () { self.act('POST', '/api/admin/laptops/requests/' + r.id + '/reject', {}, 'Cerere respinsă.'); }}>Respinge<//><${N.Button} variant="accent" size="sm" onClick=${function () { self.act('POST', '/api/admin/laptops/requests/' + r.id + '/approve', {}, 'Laptop aprobat. Aplicația se activează în câteva secunde.'); }}>Aprobă<//></span>
+        </div>`; })}
+        ${sh.laptops.length ? html`<div className="adm-table-wrap"><table className="adm-table">
+          <thead><tr><th>Laptop</th><th>Calculator</th><th>Ultima legătură</th><th>Sesiuni</th><th></th></tr></thead>
+          <tbody>${sh.laptops.map(function (l) { return html`<tr key=${l.id}>
+            <td><span className=${'adm-dot ' + (l.sharing ? 'ok' : (l.online ? 'ok' : ''))}></span><strong>${l.name}</strong>${l.sharing ? html` <${N.Pill} tone="success">partajează<//>` : null}<br/><span className="adm-sub">${l.id}</span></td>
+            <td><span className="adm-sub">${l.hostname || '—'} · ${l.user || ''}${l.ip ? ' · ' + l.ip : ''}${l.version ? ' · v' + l.version : ''}</span></td>
+            <td><span className="adm-sub">${l.online ? 'pornit acum' : ago(l.last_seen, d.now)}</span></td>
+            <td>${l.sessions}</td>
+            <td className="adm-row-actions">
+              <${N.Button} variant="glass" size="sm" onClick=${function () { var n = window.prompt('Numele laptopului (de exemplu: Laptop Amfiteatrul A)', l.name); if (n && n.trim()) self.act('POST', '/api/admin/laptops/' + l.id, { name: n.trim() }, 'Salvat.'); }}>Redenumește<//>
+              <${N.Button} variant="outline" size="sm" onClick=${function () { if (window.confirm('Revoci accesul pentru ' + l.name + '? Aplicația de pe laptop va cere din nou aprobarea.')) self.act('POST', '/api/admin/laptops/' + l.id + '/revoke', {}, 'Acces revocat.'); }}>Revocă<//>
+            </td>
+          </tr>`; })}</tbody></table></div>` : html`<div className="empty">Niciun laptop înregistrat încă.</div>`}
+      </div>`;
     }
     editDevice(dv) {
       var self = this, app = this.props.app;
@@ -958,8 +1209,8 @@
               <td>${String(dv.num).padStart(2, '0')}</td>
               <td><strong>${dv.name}</strong><br/><span className="adm-sub">${dv.loc}</span></td>
               <td><span className=${'adm-dot ' + (dv.online ? (hl.error ? 'warn' : 'ok') : (dv.enrolled ? 'bad' : ''))}></span>${state}${hl.error ? html`<br/><span className="adm-sub">${hl.error}</span>` : null}</td>
-              <td>${dv.streaming ? 'primește' : '—'}<br/><span className="adm-sub">${dv.playlist || 'ecran implicit'} · ${fmtBytes(dv.bytes)}</span></td>
-              <td><span className="adm-sub">${hl.hwdec ? 'decodare ' + hl.hwdec : ''}${hl.buffer_s != null ? ' · buffer ' + Number(hl.buffer_s).toFixed(1) + ' s' : ''}${hl.dropped != null ? ' · cadre pierdute ' + hl.dropped : ''}${hl.restarts ? ' · reporniri ' + hl.restarts : ''}${dv.version ? ' · v' + dv.version : ''}</span></td>
+              <td>${dv.share && !dv.share.starting ? 'partajare ecran' : (dv.streaming ? 'primește' : '—')}<br/><span className="adm-sub">${dv.share ? dv.share.laptop : (dv.playlist || 'ecran implicit')} · ${fmtBytes(dv.bytes)}</span></td>
+              <td><span className="adm-sub">${hl.hwdec ? 'decodare ' + hl.hwdec : ''}${hl.buffer_s != null ? ' · buffer ' + Number(hl.buffer_s).toFixed(1) + ' s' : ''}${hl.dropped != null ? ' · cadre pierdute ' + hl.dropped : ''}${hl.restarts ? ' · reporniri ' + hl.restarts : ''}${dv.version ? ' · v' + dv.version : ''}${dv.enrolled && !dv.share_capable ? ' · partajarea ecranului cere player 1.1+: rulează din nou instalatorul pe acest PC' : ''}</span></td>
               <td><span className="adm-sub">${dv.hostname || '—'}${dv.ip ? ' · ' + dv.ip : ''}</span></td>
               <td className="adm-row-actions">
                 <${N.Button} variant="glass" size="sm" onClick=${function () { self.preview(dv); }}>Vezi live<//>
@@ -970,12 +1221,27 @@
           })}</tbody>
         </table></div>
 
+        <h2 className="sec-title">Partajare ecran live</h2>
+        <p className="adm-p">Laptopurile profesorilor care transmit acum. Previzualizarea folosește chiar fluxul primit de televizoare (fără codare suplimentară) și se încarcă doar cât timp e vizibilă aici; sunetul e oprit implicit.</p>
+        <${LiveShares} app=${app} admin=${this} />
+
+        <h2 className="sec-title">Istoric partajări</h2>
+        <${ShareHistory} app=${app} admin=${this} />
+
+        <h2 className="sec-title">Laptopuri (partajare ecran)</h2>
+        ${this.renderLaptops(d)}
+
         <h2 className="sec-title">Ieșire video</h2>
         <div className="adm-panel nx-glass adm-settings">
           <${N.Field} label="Bitrate video"><${N.Select} value=${String(set.bitrate_kbps)} options=${[{ value: '1000', label: '1.000 kbps' }, { value: '1500', label: '1.500 kbps (implicit)' }, { value: '2000', label: '2.000 kbps' }, { value: '2500', label: '2.500 kbps' }, { value: '3000', label: '3.000 kbps' }]} onChange=${function (e) { setting('bitrate_kbps', +e.target.value); }} /><//>
           <${N.Field} label="Cadre pe secundă"><${N.Select} value=${String(set.fps)} options=${[{ value: '30', label: '30 FPS (implicit)' }, { value: '60', label: '60 FPS' }]} onChange=${function (e) { setting('fps', +e.target.value); }} /><//>
           <${N.Field} label="Tranziție (crossfade)"><${N.Select} value=${String(set.transition_s)} options=${['0.5', '1', '1.5', '2', '2.5', '3'].map(function (v) { return { value: v, label: v.replace('.', ',') + ' s' + (v === '1.5' ? ' (implicit)' : '') }; })} onChange=${function (e) { setting('transition_s', +e.target.value); }} /><//>
           <${N.Field} label="Calitate codare (preset x264)"><${N.Select} value=${set.x264_preset} options=${['veryfast', 'faster', 'fast', 'medium', 'slow'].map(function (v) { return { value: v, label: v + (v === 'medium' ? ' (implicit)' : '') }; })} onChange=${function (e) { setting('x264_preset', e.target.value); }} /><//>
+          <${N.Field} label="Partajare ecran · bitrate maxim"><${N.Select} value=${String(set.share_bitrate_kbps)} options=${[1000, 1500, 2000, 2500, 3000, 4000].map(function (v) { return { value: String(v), label: v.toLocaleString('ro-RO') + ' kbps' + (v === 2000 ? ' (implicit)' : '') }; })} onChange=${function (e) { setting('share_bitrate_kbps', +e.target.value, 'Salvat. Se aplică de la următoarea partajare.'); }} /><//>
+          <${N.Field} label="Partajare ecran · cadre pe secundă"><${N.Select} value=${String(set.share_fps)} options=${[{ value: '30', label: '30 FPS (implicit)' }, { value: '60', label: '60 FPS (laptopuri puternice)' }]} onChange=${function (e) { setting('share_fps', +e.target.value, 'Salvat. Se aplică de la următoarea partajare.'); }} /><//>
+          <${N.Field} label="Partajare ecran · sunetul laptopului"><${N.Select} value=${set.share_audio ? '1' : '0'} options=${[{ value: '1', label: 'Da, sunetul prezentărilor (implicit)' }, { value: '0', label: 'Nu, doar imaginea' }]} onChange=${function (e) { setting('share_audio', e.target.value === '1', 'Salvat. Se aplică de la următoarea partajare.'); }} /><//>
+          <${N.Field} label="Partajare ecran · eliberează televizoarele după"><${N.Select} value=${String(set.share_timeout_s)} options=${[5, 10, 15, 30, 60].map(function (v) { return { value: String(v), label: v + ' s fără imagine' + (v === 10 ? ' (implicit)' : '') }; })} onChange=${function (e) { setting('share_timeout_s', +e.target.value, 'Salvat.'); }} /><//>
+          <${N.Field} label="Istoric partajări · păstrează"><${N.Select} value=${String(set.share_history_days)} options=${[[30, '30 de zile'], [90, '90 de zile'], [180, '6 luni'], [365, '1 an (implicit)'], [730, '2 ani'], [1825, '5 ani']].map(function (v) { return { value: String(v[0]), label: v[1] }; })} onChange=${function (e) { setting('share_history_days', +e.target.value, 'Salvat. Sesiunile mai vechi se șterg automat.'); }} /><//>
           <${N.Field} label="Ecran implicit (când nu rulează nimic)"><${N.Select} value=${set.default_media || ''} options=${[{ value: '', label: 'Ecranul standard „Ecrane campus”' }].concat(images.map(function (x) { return { value: x.id, label: x.name }; }))} onChange=${function (e) { setting('default_media', e.target.value || null, 'Ecranul implicit a fost schimbat.'); }} /><//>
         </div>
 

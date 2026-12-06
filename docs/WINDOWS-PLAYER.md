@@ -8,6 +8,14 @@ One installer for all PCs (≈39 MB, includes everything), Windows 10 or 11, 64-
 * on the server: `/opt/usamv/dist/USAMV-Player-Setup.exe` (what `/installer` serves; rebuilds are published automatically)
 * GitHub (private): release **v1.0.0** of `yoshiooooooo/usamv`
 
+## Player 1.1 (needed for screen sharing)
+
+Version 1.1.0 adds live screen sharing: the player long-polls the server and switches to a
+professor's shared screen within a fraction of a second, then back to the playlist. Player 1.0.x
+keeps playing playlists but cannot show shares (the laptop app shows such TVs as "Indisponibil";
+Administrare flags them). **Update each mini PC once:** open **usamv.tune-worx.com/installer** on it
+and run the installer – the PC number and registration are kept, no approval needed.
+
 ## Installing a mini PC
 
 1. On the server panel: **Administrare → Instalare mini PC-uri → „Deschide înregistrarea pentru 60 min"**

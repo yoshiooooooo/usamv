@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>USAMV · Partajează ecranul</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nxs-tokens.css">
+<link rel="stylesheet" href="ds/nxs/components/bundle.css">
+<script src="ds/nxs/components/bundle.js"></script>
+<link rel="stylesheet" href="share.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div class="desk nx-root">
+<div class="wall"></div>
+
+<div class="win" aria-hidden="true">
+<div class="win-bar"><span>Curs 7 – Fotosinteza · prezentare</span><span class="win-ctrl"><span>–</span><span>□</span><span>×</span></span></div>
+<div class="win-body">
+<div class="slide">
+<span class="slide-eb">FIZIOLOGIA PLANTELOR · CURSUL 7</span>
+<h2 class="slide-title">Fotosinteza: faza de lumină</h2>
+<div class="slide-cols">
+<ul class="slide-list">
+<li>Are loc în membranele tilacoidale ale cloroplastului</li>
+<li>Clorofila absoarbe lumina roșie și albastră</li>
+<li>Apa se descompune și se eliberează oxigen</li>
+<li>Rezultă ATP și NADPH pentru ciclul Calvin</li>
+</ul>
+<div class="slide-art">
+<span class="slide-box">Lumină + H₂O</span>
+<span class="slide-arrow">↓</span>
+<span class="slide-box">Fotosistemele II și I</span>
+<span class="slide-arrow">↓</span>
+<span class="slide-box">ATP · NADPH · O₂</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="taskbar" aria-hidden="true">
+<span class="tb-ico"></span><span class="tb-ico"></span><span class="tb-ico is-on"></span><span class="tb-ico"></span><span class="tb-ico is-app"></span>
+<span class="tb-clock"><span>10:24</span><span>07.12.2026</span></span>
+</div>
+
+<sc-if value="{{showDock}}" hint-placeholder-val="{{yes}}">
+<button type="button" class="dock nx-menu nx-press" aria-label="Deschide panoul de partajare" onClick="{{open}}">
+<span class="dock-arrow"><x-import component-from-global-scope="NXS.Icon" name="chevron-left" size="{{sixteen}}" stroke-width="{{two5}}"></x-import></span>
+<span class="dock-mark"><svg class="ico ico-22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17v4M9.5 10.5 12 8l2.5 2.5M12 8v5"></path></svg></span>
+<span class="dock-label">Partajează</span>
+</button>
+</sc-if>
+
+<sc-if value="{{showLive}}">
+<div class="live nx-menu" role="status" aria-label="Partajare activă">
+<button type="button" class="live-arrow nx-press" aria-label="Arată televizoarele" onClick="{{open}}"><x-import component-from-global-scope="NXS.Icon" name="chevron-left" size="{{sixteen}}" stroke-width="{{two5}}"></x-import></button>
+<span class="live-words"><span class="live-top"><span class="pulse"></span>Se transmite</span><span class="live-sub">{{liveSub}}</span></span>
+<button type="button" class="stop-x nx-press" aria-label="Oprește partajarea" onClick="{{stop}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+</sc-if>
+
+<sc-if value="{{showPanel}}">
+<section class="panel nx-menu" aria-label="Partajează ecranul">
+<button type="button" class="handle nx-menu nx-press" aria-label="Restrânge panoul" onClick="{{close}}"><x-import component-from-global-scope="NXS.Icon" name="chevron-right" size="{{sixteen}}" stroke-width="{{two5}}"></x-import></button>
+<div class="p-head">
+<span class="p-mark"><svg class="ico ico-22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17v4M9.5 10.5 12 8l2.5 2.5M12 8v5"></path></svg></span>
+<div class="p-words">
+<h1 class="p-title">Partajează ecranul</h1>
+<span class="p-sub"><sc-if value="{{isConnecting}}"><span class="spin"></span></sc-if>{{headSub}}</span>
+</div>
+</div>
+
+<sc-if value="{{isDown}}">
+<div class="down">
+<x-import component-from-global-scope="NXS.Alert" tone="danger">Nu găsim lista de televizoare. Verifică dacă laptopul e conectat la rețeaua USAMV, apoi încearcă din nou.</x-import>
+<x-import component-from-global-scope="NXS.Button" variant="white" size="lg" block="{{yes}}" on-click="{{retry}}">Încearcă din nou</x-import>
+</div>
+</sc-if>
+
+<sc-if value="{{showGrid}}" hint-placeholder-val="{{yes}}">
+<div class="p-row">
+<span class="nx-eyebrow">{{gridLabel}}</span>
+<sc-if value="{{canPick}}"><button type="button" class="link-btn" onClick="{{toggleAll}}">{{allLabel}}</button></sc-if>
+</div>
+<sc-if value="{{isConnecting}}">
+<div class="tvs" aria-label="Se încarcă televizoarele">
+<sc-for list="{{skeletons}}" as="k" hint-placeholder-count="14"><span class="tv-skel"></span></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isReady}}" hint-placeholder-val="{{yes}}">
+<div class="tvs">
+<sc-for list="{{tvs}}" as="t" hint-placeholder-count="14">
+<button type="button" class="tv nx-press {{t.cls}}" aria-pressed="{{t.on}}" aria-disabled="{{t.off}}" onClick="{{t.tap}}">
+<span class="tv-name">{{t.name}}</span>
+<span class="tv-status"><span class="tv-dot" style="background: {{t.dot}}"></span>{{t.status}}</span>
+<span class="tv-tick" aria-hidden="true"><sc-if value="{{t.on}}"><svg class="ico" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></sc-if></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasWarn}}"><x-import component-from-global-scope="NXS.Alert" tone="warning">{{warn}}</x-import></sc-if>
+<div class="p-foot">
+<sc-if value="{{isSharing}}">
+<span class="p-sum">{{shareSum}}</span>
+<span class="p-note"><x-import component-from-global-scope="NXS.Icon" name="eye" size="{{fourteen}}"></x-import>Televizoarele văd tot ecranul tău, fără acest panou.</span>
+<button type="button" class="btn-stop nx-press" onClick="{{stop}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Oprește partajarea</button>
+</sc-if>
+<sc-if value="{{notSharing}}" hint-placeholder-val="{{yes}}">
+<span class="p-sum">{{pickSum}}</span>
+<x-import component-from-global-scope="NXS.Button" variant="accent" size="xl" block="{{yes}}" icon="check" disabled="{{startDisabled}}" on-click="{{start}}">{{startLabel}}</x-import>
+</sc-if>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{hasToast}}">
+<div class="toast-wrap"><x-import component-from-global-scope="NXS.Toast" close-label="OK" on-close="{{closeToast}}">{{toast}}</x-import></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scenario":{"editor":"enum","options":["live","collapsed","expanded","one","multi","connecting","sharing","serverDown","tvDown"],"default":"live"},"simulateServerDown":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+var TVS = [
+  { id: 'd1', name: 'Intrare principală', online: true },
+  { id: 'd2', name: 'Lifturi hol principal', online: true },
+  { id: 'd3', name: 'Foaier Aula Magna', online: true },
+  { id: 'd4', name: 'Secretariat', online: true },
+  { id: 'd5', name: 'Sala de lectură', online: true },
+  { id: 'd6', name: 'Bistro studenți', online: false },
+  { id: 'd7', name: 'Coridor amfiteatre', online: true },
+  { id: 'd8', name: 'Coridor laboratoare', online: true },
+  { id: 'd9', name: 'Coridor seminare', online: false },
+  { id: 'd10', name: 'Decanat', online: true },
+  { id: 'd11', name: 'Sala profesorală', online: true },
+  { id: 'd12', name: 'Laborator L204', online: true },
+  { id: 'd13', name: 'Intrare secundară', online: true },
+  { id: 'd14', name: 'Cafenea', online: true }
+];
+var MULTI = ['d1', 'd3', 'd5', 'd14'];
+function nTv(n) { return n === 1 ? '1 televizor' : n + ' televizoare'; }
+function byId(id) { for (var i = 0; i < TVS.length; i++) if (TVS[i].id === id) return TVS[i]; return null; }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var sc = (props && props.scenario) || 'live';
+    var st = { open: false, server: 'ok', selected: [], share: 'idle', sharing: [], warn: null, toast: '' };
+    if (sc === 'live') st.server = 'unknown';
+    if (sc === 'expanded') st.open = true;
+    if (sc === 'one') { st.open = true; st.selected = ['d1']; }
+    if (sc === 'multi') { st.open = true; st.selected = MULTI.slice(); }
+    if (sc === 'connecting') { st.open = true; st.server = 'connecting'; }
+    if (sc === 'sharing') { st.share = 'on'; st.selected = MULTI.slice(); st.sharing = MULTI.slice(); }
+    if (sc === 'serverDown') { st.open = true; st.server = 'down'; }
+    if (sc === 'tvDown') { st.open = true; st.selected = ['d3']; st.warn = 'd6'; }
+    this.state = st;
+  }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); }
+  connect() {
+    var self = this;
+    this.setState({ server: 'connecting' });
+    clearTimeout(this.t1);
+    this.t1 = setTimeout(function () { self.setState({ server: self.props.simulateServerDown && !self.retried ? 'down' : 'ok' }); }, 1300);
+  }
+  renderVals() {
+    var self = this, S = this.state;
+    var on = S.share === 'on', starting = S.share === 'starting';
+    var onlineIds = TVS.filter(function (t) { return t.online; }).map(function (t) { return t.id; });
+    var allOn = onlineIds.every(function (id) { return S.selected.indexOf(id) >= 0; });
+    var n = S.selected.length;
+    var names = S.selected.map(function (id) { return byId(id).name; });
+
+    var tvs = TVS.map(function (t) {
+      var sel = (on ? S.sharing : S.selected).indexOf(t.id) >= 0;
+      var cls = (sel ? 'is-on ' : '') + (!t.online ? 'is-off ' : '') + (on ? 'is-locked ' : '') + (S.warn === t.id ? 'is-warned' : '');
+      var status = !t.online ? 'Nu răspunde' : (on && sel ? 'Primește ecranul' : 'Pornit');
+      return {
+        name: t.name, on: sel, off: !t.online, cls: cls, status: status,
+        dot: !t.online ? 'var(--danger)' : 'var(--accent)',
+        tap: function () {
+          if (on || starting) return;
+          if (!t.online) { self.setState({ warn: t.id }); return; }
+          var a = self.state.selected.slice(), k = a.indexOf(t.id);
+          if (k >= 0) a.splice(k, 1); else a.push(t.id);
+          self.setState({ selected: a, warn: null });
+        }
+      };
+    });
+    var onlineCount = onlineIds.length;
+    var warnTv = S.warn ? byId(S.warn) : null;
+
+    return {
+      yes: true, sixteen: 16, fourteen: 14, two5: 2.5,
+      showDock: !S.open && !on, showLive: !S.open && on, showPanel: S.open,
+      isConnecting: S.server === 'connecting' || S.server === 'unknown', isDown: S.server === 'down', isReady: S.server === 'ok',
+      showGrid: S.server !== 'down',
+      headSub: S.server === 'down' ? 'Fără legătură cu televizoarele' : (S.server === 'ok' ? (on ? 'Se transmite pe ' + nTv(S.sharing.length) : onlineCount + ' din 14 televizoare pornite') : 'Se încarcă televizoarele…'),
+      gridLabel: on ? 'Primesc ecranul tău' : 'Alege televizoarele',
+      canPick: S.server === 'ok' && !on,
+      allLabel: allOn ? 'Deselectează toate' : 'Selectează toate',
+      toggleAll: function () { self.setState({ selected: allOn ? [] : onlineIds.slice(), warn: null }); },
+      skeletons: TVS.map(function (t) { return { id: t.id }; }),
+      tvs: tvs,
+      hasWarn: !!warnTv && !on, warn: warnTv ? '„' + warnTv.name + '” nu răspunde acum. Verifică dacă televizorul e pornit sau alege altul.' : '',
+      isSharing: on, notSharing: !on,
+      shareSum: 'Ecranul tău apare pe ' + nTv(S.sharing.length) + ': ' + S.sharing.map(function (id) { return byId(id).name; }).join(', ') + '.',
+      pickSum: S.server !== 'ok' ? 'Așteaptă o clipă, se încarcă lista.' : (n === 0 ? 'Atinge unul sau mai multe televizoare.' : (n === 1 ? 'Ecranul tău va apărea pe ' + names[0] + '.' : 'Ecranul tău va apărea pe ' + nTv(n) + '.')),
+      startDisabled: S.server !== 'ok' || n === 0 || starting,
+      startLabel: starting ? 'Se pornește…' : 'Începe partajarea',
+      liveSub: 'pe ' + nTv(S.sharing.length),
+
+      open: function () {
+        self.setState({ open: true, toast: '' });
+        if (self.state.server === 'unknown') self.connect();
+      },
+      close: function () { self.setState({ open: false, warn: null }); },
+      retry: function () { self.retried = true; self.connect(); },
+      start: function () {
+        if (!self.state.selected.length) return;
+        self.setState({ share: 'starting', warn: null });
+        clearTimeout(self.t2);
+        self.t2 = setTimeout(function () { self.setState({ share: 'on', sharing: self.state.selected.slice(), open: false }); }, 1200);
+      },
+      stop: function () {
+        self.setState({ share: 'idle', sharing: [], open: false, toast: 'Partajarea s-a oprit. Televizoarele revin la programul lor.' });
+        clearTimeout(self.t3);
+        self.t3 = setTimeout(function () { self.setState({ toast: '' }); }, 4000);
+      },
+      hasToast: !!S.toast, toast: S.toast, closeToast: function () { self.setState({ toast: '' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -51,6 +51,27 @@ CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, priority, id);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, level TEXT, source TEXT, device_id TEXT, message TEXT);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT, updated REAL);
+-- screen sharing from professors' laptops (metadata only: no video, audio or images are stored)
+CREATE TABLE IF NOT EXISTS laptops(
+  id TEXT PRIMARY KEY, num INTEGER, name TEXT, hostname TEXT, win_user TEXT, machine_id TEXT,
+  token_hash TEXT, created REAL, last_seen REAL, last_ip TEXT, version TEXT, revoked INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS laptop_requests(
+  id TEXT PRIMARY KEY, hostname TEXT, win_user TEXT, machine_id TEXT, secret_hash TEXT, ip TEXT,
+  code TEXT, created REAL, status TEXT, note TEXT, decided REAL, laptop_id TEXT);
+CREATE TABLE IF NOT EXISTS share_sessions(
+  id TEXT PRIMARY KEY, client_req TEXT, laptop_id TEXT, laptop_name TEXT, hostname TEXT, win_user TEXT,
+  ip TEXT, app_version TEXT, status TEXT, outcome TEXT, created REAL, started REAL, ended REAL,
+  last_seen REAL, end_reason TEXT, ended_by TEXT, errors TEXT, stats TEXT, bytes_in INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS share_sessions_created ON share_sessions(created);
+CREATE UNIQUE INDEX IF NOT EXISTS share_sessions_req ON share_sessions(laptop_id, client_req);
+CREATE TABLE IF NOT EXISTS share_session_devices(
+  session_id TEXT, device_id TEXT, device_name TEXT, released REAL, first_connected REAL,
+  last_disconnected REAL, connected_s REAL DEFAULT 0, PRIMARY KEY(session_id, device_id));
+CREATE INDEX IF NOT EXISTS ssd_device ON share_session_devices(device_id);
+CREATE TABLE IF NOT EXISTS share_events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, device_id TEXT, ts REAL, event TEXT,
+  detail TEXT, username TEXT);
+CREATE INDEX IF NOT EXISTS share_events_session ON share_events(session_id);
 """
 
 

@@ -18,6 +18,13 @@ errors, render queue and the event log. On the server: `usamv status`, `usamv ps
 | Video stutters on one TV | Administrare → player column: `decodare no` means hardware decoding is not used (update the mini PC's GPU driver); high "cadre pierdute" → check the PC's load and network. |
 | Wrong TV identification | Use **Test** → *Pornește testul*; rename in *Editează ecranele*. |
 | Locked out after wrong passwords | Wait (≤ 1 h), or `usamv user passwd <name>` (also unlocks). |
+| Laptop app: "Nu găsim lista de televizoare" | Laptop has no Internet / HTTPS 443 to usamv.tune-worx.com blocked. Log: `%APPDATA%\USAMV ScreenShare\logs\app.log`. |
+| Laptop app shows a 4-digit code | Laptop not approved yet: Administrare → Laptopuri → Aprobă (same code), or `usamv laptops enroll open 120` before installing. |
+| "Imaginea nu poate ajunge la server… (UDP/TCP 8189)" | The network blocks WebRTC media: allow **outgoing UDP and TCP 8189 to 167.233.131.205** (university firewall; cloud firewall of the host if any). `usamv logs mediamtx` shows whether the laptop connected. |
+| A TV is "Indisponibil" in the laptop app | Its mini PC runs player 1.0.x: run usamv.tune-worx.com/installer on it (keeps the PC number). Or the TV is in test mode / used by another professor ("În test", "Ocupat"). |
+| Share stops after ~10 s by itself | The server received no image for `share_timeout_s` (network drop, laptop asleep). History → session → Erori. Raise the timeout in Administrare → Ieșire video if the Wi-Fi is unstable. |
+| Administrare: "panoul aplicației apare în imaginea trimisă" | That laptop's Windows does not honour capture exclusion (older than Windows 10 2004, or a capture driver). Update Windows. |
+| Live preview "nu e disponibilă" | Your browser's network blocks UDP/TCP 8189 as above; the share itself is unaffected. |
 | Disk full | Administrare shows free space. Delete unused media; renders of deleted playlists are removed automatically after 20 min. |
 
 ## Useful commands

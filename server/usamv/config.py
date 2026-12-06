@@ -41,7 +41,21 @@ DEFAULT_SETTINGS = {
     "default_media": None,    # media id for the default screen, None = built-in slate
     "enroll_open_until": 0,   # unix time; devices enrolling before this are auto-approved
     "test_mode": {"start_n": None, "end_n": None, "started_at": 0, "by": None},
+    # screen sharing from laptops (WHIP -> MediaMTX -> TVs); hidden from professors
+    "share_bitrate_kbps": 2000,     # 1500 / 2000 (default) / ...
+    "share_fps": 30,                # 30 / 60
+    "share_audio": True,            # desktop audio (never the microphone)
+    "share_timeout_s": 10,          # release TVs this long after the laptop stops sending
+    "share_history_days": 365,      # retention of the stream history
+    "laptop_enroll_open_until": 0,  # laptops installed before this are approved automatically
 }
+
+# ---- Screen sharing ------------------------------------------------------
+MTX_URL = os.environ.get("USAMV_MTX_URL", "http://mediamtx")
+MTX_WEBRTC_PORT = 8889
+MTX_API_PORT = 9997
+MTX_RTSP_PORT = 8554
+SHARE_MIN_PLAYER = (1, 1, 0)   # mini PC player version that can switch to a live share
 
 ONLINE_AFTER_S = 40          # device is "online" if it reported within this window
 SESSION_TTL_S = 7 * 24 * 3600

@@ -27,7 +27,7 @@ services:
     ports: ["127.0.0.1:${USAMV_HTTP_PORT:-8130}:8080"]
     networks: [usamv]
     cpus: ${USAMV_WEB_CPUS:-1.0}
-    mem_limit: ${USAMV_WEB_MEM:-384m}
+    mem_limit: ${USAMV_WEB_MEM:-512m}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
       interval: 30s
@@ -48,6 +48,32 @@ services:
       timeout: 15s
       retries: 3
       start_period: 60s
+
+  # Screen sharing ingest (WHIP) and admin previews (WHEP). Forwards the laptops' own
+  # H.264/Opus packets: no decoding or encoding. Signalling only via the web container.
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4
+    restart: unless-stopped
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${USAMV_WEBRTC_HOST:-usamv.tune-worx.com}
+    ports:
+      - "${USAMV_WEBRTC_PORT:-8189}:8189/udp"
+      - "${USAMV_WEBRTC_PORT:-8189}:8189/tcp"
+    networks: [usamv]
+    cpus: ${USAMV_MTX_CPUS:-1.0}
+    mem_limit: ${USAMV_MTX_MEM:-256m}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      # the image has no shell tools; the web container watches the API and reports problems
+      disable: true
 
 networks:
   usamv:

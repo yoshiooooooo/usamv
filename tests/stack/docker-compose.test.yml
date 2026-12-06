@@ -1,0 +1,31 @@
+# Isolated test copy of the USAMV stack (own data, localhost ports, separate project):
+#   docker compose -p usamv-test -f tests/stack/docker-compose.test.yml up -d
+# Used by the UI / screen-sharing tests so production accounts and history stay untouched.
+name: usamv-test
+x-common: &common
+  image: usamv/server:latest
+  init: true
+  volumes: ["${TEST_DATA:-/tmp/usamv-test-data}:/data"]
+  environment:
+    USAMV_PUBLIC_URL: http://127.0.0.1:8131
+    TZ: Europe/Bucharest
+  tmpfs: ["/tmp:size=64m"]
+services:
+  web:
+    <<: *common
+    command: ["python", "-m", "usamv.web"]
+    ports: ["127.0.0.1:8131:8080"]
+  renderer:
+    <<: *common
+    command: ["python", "-m", "usamv.renderer"]
+    network_mode: none
+    cpus: 1.0
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4
+    user: "10002:10002"
+    volumes: ["../../mediamtx/mediamtx.yml:/mediamtx.yml:ro"]
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: 127.0.0.1
+      MTX_WEBRTCLOCALUDPADDRESS: ":8190"
+      MTX_WEBRTCLOCALTCPADDRESS: ":8190"
+    ports: ["127.0.0.1:8190:8190/udp", "127.0.0.1:8190:8190/tcp"]

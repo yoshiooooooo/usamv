@@ -133,11 +133,34 @@ type sup struct {
 	menuAt              time.Time
 	health              map[string]any
 	mpvVersion          string
+
+	// what the server wants on screen (long poll /api/device/play): playlist HLS or a live share
+	target     playTarget
+	playing    playTarget // what was last loaded into mpv
+	targetCh   chan struct{}
+	shareSpeed float64
+}
+
+type playTarget struct {
+	Key, Mode, URL, Session string
+}
+
+// mpv settings per source: the playlist is pre-rendered HLS (large buffer, smooth),
+// a live share is MPEG-TS straight from a professor's laptop (smallest possible delay).
+var playlistProps = map[string]any{
+	"cache": "yes", "cache-pause": "yes", "demuxer-max-bytes": "64MiB", "demuxer-readahead-secs": 20,
+	"demuxer-lavf-o": "live_start_index=-3,seg_max_retry=10,max_reload=1000,m3u8_hold_counters=1000,http_persistent=1,rw_timeout=15000000",
+	"speed": 1.0,
+}
+var shareProps = map[string]any{
+	"cache": "no", "cache-pause": "no", "demuxer-max-bytes": "8MiB", "demuxer-readahead-secs": 0,
+	"demuxer-lavf-o": "fflags=+nobuffer,probesize=300000,analyzeduration=800000,rw_timeout=6000000",
+	"speed": 1.0,
 }
 
 func runSupervisor() int {
 	s := &sup{log: openLog("player"), started: time.Now(), state: "starting",
-		http: &http.Client{Timeout: 15 * time.Second}}
+		http: &http.Client{Timeout: 15 * time.Second}, targetCh: make(chan struct{}, 1)}
 	s.log("USAMV Player %s starting (%s/%s)", Version, runtime.GOOS, runtime.GOARCH)
 	go keepAwake()
 	for {
@@ -152,6 +175,7 @@ func runSupervisor() int {
 	s.token = s.cfg.Token()
 	go s.enrollLoop()
 	go s.heartbeatLoop()
+	go s.controlLoop()
 	return s.mainLoop()
 }
 
@@ -259,16 +283,40 @@ func logTail(path string) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(string(b), "\n", " | ")), " ")
 }
 
+func (s *sup) currentTarget() playTarget {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.target
+	if t.Mode != "share" || t.URL == "" {
+		t = playTarget{Key: "playlist", Mode: "playlist", URL: s.cfg.Server + "/hls/" + s.cfg.DeviceID + "/live.m3u8"}
+	}
+	return t
+}
+
 func (s *sup) load() {
 	tok := s.getToken()
 	if tok == "" {
 		return
 	}
-	url := s.cfg.Server + "/hls/" + s.cfg.DeviceID + "/live.m3u8"
+	t := s.currentTarget()
+	props := playlistProps
+	if t.Mode == "share" {
+		props = shareProps
+	}
+	for k, v := range props {
+		if err := s.ipc.set(k, v); err != nil {
+			s.log("set %s: %v", k, err)
+		}
+	}
+	s.shareSpeed = 1
 	_ = s.ipc.set("http-header-fields", []string{"Authorization: Bearer " + tok})
-	if _, err := s.ipc.cmd("loadfile", url, "replace"); err != nil {
+	if _, err := s.ipc.cmd("loadfile", t.URL, "replace"); err != nil {
 		s.log("loadfile: %v", err)
 	}
+	if t.Key != s.playing.Key {
+		s.log("now playing: %s", t.Key)
+	}
+	s.playing = t
 	s.loaded, s.loadAt, s.lastMove, s.lastPos = true, time.Now(), time.Now(), -1
 	if s.state != "playing" {
 		s.setState("connecting", "")
@@ -451,6 +499,12 @@ func (s *sup) mainLoop() int {
 				if code := s.onEvent(ev); code >= 0 {
 					exitCode = code
 				}
+			case <-s.targetCh:
+				// the server switched this TV (live share started/stopped): change at once
+				if s.getToken() != "" && s.currentTarget().Key != s.playing.Key {
+					s.failures = 0
+					s.load()
+				}
 			case <-tick.C:
 				s.onTick()
 			}
@@ -497,6 +551,16 @@ func (s *sup) onEvent(ev map[string]any) int {
 		if s.loaded && !s.quitting {
 			reason, _ := ev["reason"].(string)
 			msg, _ := ev["file_error"].(string)
+			if reason == "stop" {
+				return -1 // replaced by our own loadfile (source switch)
+			}
+			if s.playing.Mode == "share" {
+				// a share ended or hiccupped: retry quickly, or go back to the playlist
+				s.loaded = false
+				s.nextLoad = time.Now().Add(time.Second)
+				s.setState("reconnecting", "live share ended: "+reason+" "+msg)
+				return -1
+			}
 			s.scheduleReload("stream ended: " + reason + " " + msg)
 		}
 	case "playback-restart":
@@ -538,19 +602,43 @@ func (s *sup) onTick() {
 			s.setState("playing", "")
 		}
 	}
+	share := s.playing.Mode == "share"
 	switch {
 	case idle && now.Sub(s.loadAt) > 5*time.Second:
 		s.scheduleReload("player idle")
+	case share && now.Sub(s.lastMove) > 6*time.Second && now.Sub(s.loadAt) > 8*time.Second:
+		// never leave a frozen desktop on the TV
+		s.scheduleReload("live share stalled")
 	case now.Sub(s.lastMove) > 25*time.Second && now.Sub(s.loadAt) > 30*time.Second:
 		s.scheduleReload("playback stalled")
 	case truthy(s.ipc.get("paused-for-cache")):
 		s.state = "buffering"
+	}
+	if share {
+		// keep the delay minimal: play slightly faster while data piles up (after a network hiccup)
+		buf := num(s.ipc.get("demuxer-cache-duration"))
+		want := s.shareSpeed
+		if buf > 0.7 {
+			want = 1.06
+		} else if buf < 0.25 {
+			want = 1.0
+		}
+		if buf > 4 && now.Sub(s.loadAt) > 10*time.Second { // far behind: rejoin at the newest key frame
+			s.log("live share %.1f s behind: rejoining", buf)
+			s.load()
+			return
+		}
+		if want != s.shareSpeed {
+			s.shareSpeed = want
+			_ = s.ipc.set("speed", want)
+		}
 	}
 	s.mu.Lock()
 	s.health = map[string]any{
 		"time_pos": pos, "buffer_s": num(s.ipc.get("demuxer-cache-duration")),
 		"dropped": num(s.ipc.get("frame-drop-count")), "decoder_dropped": num(s.ipc.get("decoder-frame-drop-count")),
 		"hwdec": s.ipc.get("hwdec-current"), "fps": num(s.ipc.get("estimated-vf-fps")),
+		"mode": s.playing.Mode, "share_session": s.playing.Session,
 	}
 	if vp, ok := s.ipc.get("video-params").(map[string]any); ok {
 		s.health["resolution"] = fmt.Sprintf("%.0fx%.0f", num(vp["w"]), num(vp["h"]))
@@ -637,6 +725,48 @@ func (s *sup) enrollLoop() {
 			s.cfg.EnrollID, s.cfg.EnrollSecret = "", ""
 		}
 		time.Sleep(5 * time.Second)
+	}
+}
+
+// controlLoop long-polls the server for what this TV should show (player >= 1.1).
+// Changes (a professor starts/stops sharing) arrive within a fraction of a second.
+func (s *sup) controlLoop() {
+	cl := &http.Client{Timeout: 40 * time.Second}
+	known := ""
+	for {
+		tok := s.getToken()
+		if tok == "" {
+			time.Sleep(3 * time.Second)
+			continue
+		}
+		req, _ := http.NewRequest("GET", s.cfg.Server+"/api/device/play?wait=25&known="+known, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("User-Agent", "USAMV-Player/"+Version+" ("+s.cfg.DeviceID+")")
+		resp, err := cl.Do(req)
+		if err != nil {
+			time.Sleep(3 * time.Second)
+			continue
+		}
+		var t struct {
+			Key, Mode, URL, Session string
+		}
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		resp.Body.Close()
+		if resp.StatusCode != 200 || json.Unmarshal(data, &t) != nil || t.Key == "" {
+			time.Sleep(5 * time.Second) // old server or token not valid yet: playlist only
+			continue
+		}
+		if t.Key != known {
+			known = t.Key
+			s.mu.Lock()
+			s.target = playTarget{Key: t.Key, Mode: t.Mode, URL: t.URL, Session: t.Session}
+			s.mu.Unlock()
+			s.log("server: show %s", t.Key)
+			select {
+			case s.targetCh <- struct{}{}:
+			default:
+			}
+		}
 	}
 }
 

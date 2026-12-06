@@ -1,0 +1,20 @@
+/* Window adaptation of share.css (design unchanged): the design places the panel on a simulated
+   1440×900 desktop; here the window is a transparent column on the right edge of the real
+   desktop, so the same elements are positioned from the window height instead. */
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
+body { font-family: var(--font-sans); color: var(--label); -webkit-user-select: none; user-select: none; }
+.stage { position: fixed; inset: 0; }
+.stage .dock, .stage .live { top: var(--dock-top); }
+/* .nx-menu (bundle.css) sets flex-direction: column; the indicator's own sizes (36×56 arrow next to
+   the 56 px stop button, text with right padding) describe a row, as in the design's intent */
+.stage .live { flex-direction: row; }
+.stage .panel { top: var(--panel-top); max-height: calc(100vh - var(--panel-top) - 12px); }
+.stage .handle { top: var(--handle-top); }
+.stage .toast-wrap { top: var(--toast-top); }
+/* small screens (e.g. 1366×768 at 125 %): the TV grid scrolls inside the panel */
+.stage .tvs-scroll { min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; }
+.stage .panel { min-height: 0; }
+/* enrollment (first start only) */
+.enroll { display: flex; flex-direction: column; gap: 12px; }
+.enroll-code { font-size: 30px; font-weight: 700; letter-spacing: .18em; font-variant-numeric: tabular-nums; color: var(--label); }
+.enroll-wait { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--label-tertiary); }

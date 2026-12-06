@@ -43,3 +43,34 @@
 .adm-lock { max-width: 520px; gap: var(--gap-14); }
 .adm-code { display: block; padding: var(--gap-12) var(--gap-14); border-radius: var(--radius-control); background: rgba(255,255,255,0.06);
   border: 1px solid var(--hairline); font: 600 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: all; }
+
+/* Partajare ecran (laptopuri) – live previews + history */
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--gap-14); }
+.sh-card { border-radius: var(--radius-card); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.sh-prev { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; background: #000; cursor: zoom-in; }
+.sh-prev video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sh-prev-state { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-secondary); font-size: 13px; }
+.sh-prev-zoom { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--radius-pill); background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
+.sh-body { display: flex; flex-direction: column; gap: var(--gap-8); padding: var(--gap-14) var(--gap-16) var(--gap-16); }
+.sh-top { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-8); }
+.sh-name { font-size: 16px; }
+.sh-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+.sh-kv > span { color: var(--label-tertiary); }
+.sh-kv > strong { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sh-warn { color: var(--warning); }
+.sh-tvs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-tv { padding: 3px 9px; border-radius: var(--radius-pill); border: 1px solid var(--hairline); font-size: 12px; color: var(--label-secondary); }
+.sh-tv.on { border-color: var(--accent); color: var(--label); background: var(--accent-tint); }
+.sh-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--gap-10); }
+.sh-hist { gap: var(--gap-14); }
+.sh-day { display: flex; flex-direction: column; gap: var(--gap-8); }
+.sh-day-head { display: flex; flex-direction: column; gap: 2px; padding-top: var(--gap-8); border-top: 1px solid var(--hairline); }
+.sh-table { min-width: 760px; }
+.sh-row { cursor: pointer; } .sh-row:hover td, .sh-row:focus td { background: rgba(255,255,255,.04); }
+.sh-pages { justify-content: center; }
+.sh-detail .sh-h3 { margin: var(--gap-8) 0 0; font-size: 14px; font-weight: 600; }
+.sh-detail .adm-log { max-height: 220px; }
+/* dashboard card: TV showing a live screen share */
+.thumb-live { background: radial-gradient(120% 90% at 50% 0%, rgba(255,138,31,.22), rgba(255,138,31,0) 70%), #0b0b0b; }
+.live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(255,138,31,.6); animation: sh-pulse 1.6s ease-out infinite; vertical-align: 1px; }
+@keyframes sh-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,138,31,.55); } 100% { box-shadow: 0 0 0 8px rgba(255,138,31,0); } }

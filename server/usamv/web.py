@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from aiohttp import web
 
-from . import config, content, db, fmp4, monitor, security, specs, timeline
+from . import config, content, db, fmp4, monitor, security, share, specs, timeline
 from .timeline import cut_n, seg_index, seg_start
 
 log = logging.getLogger("usamv.web")
@@ -45,6 +45,8 @@ class Ctx:
     # any write through this connection must call touch()
     def touch(self):
         self.local_rev += 1
+        if share.MGR:          # names, test mode, … may change what laptops and TVs see
+            share.MGR.bump()
 
     def get_state(self):
         key = (db.data_version(self.conn), self.local_rev)
@@ -112,7 +114,9 @@ PUBLIC_API = {"/api/auth/login", "/api/auth/me", "/api/auth/logout"}
 async def guard(request, handler):
     path = request.path
     request["user"] = None
-    needs_user = (path.startswith("/api/") and path not in PUBLIC_API and not path.startswith("/api/device/")) \
+    # /api/device/* (mini PCs) and /api/share/* (laptops) use their own bearer tokens
+    own_auth = path.startswith("/api/device/") or path.startswith("/api/share/")
+    needs_user = (path.startswith("/api/") and path not in PUBLIC_API and not own_auth) \
         or path.startswith("/media/") or path.startswith("/thumbs/")
     if needs_user or path in PUBLIC_API or path.startswith("/hls/"):
         request["user"] = session_user(request)
@@ -131,7 +135,7 @@ async def guard(request, handler):
             if u["admin_until"] - now < config.ADMIN_UNLOCK_S - 60:
                 CTX.conn.execute("UPDATE sessions SET admin_until=? WHERE id_hash=?",
                                  (now + config.ADMIN_UNLOCK_S, u["sid"]))
-    if path.startswith("/api/") and not path.startswith("/api/device/") and request.method not in ("GET", "HEAD"):
+    if path.startswith("/api/") and not own_auth and request.method not in ("GET", "HEAD"):
         # CSRF: custom header + same-origin check (cookie is also SameSite=Strict)
         if request.headers.get("X-USAMV") != "1":
             return err("Cerere respinsă.", 403)
@@ -143,16 +147,18 @@ async def guard(request, handler):
         resp = await handler(request)
     except web.HTTPException as e:
         resp = e
+    if resp.prepared:          # streamed responses (live share to TVs) already sent their headers
+        return resp
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
-    if not path.startswith("/hls/"):
+    if not path.startswith("/hls/") and not path.startswith("/share/") and not resp.prepared:
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; "
             "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-    if path.startswith("/api/") or path.endswith(".m3u8"):
+    if (path.startswith("/api/") or path.endswith(".m3u8")) and not resp.prepared:
         resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
@@ -368,6 +374,7 @@ def build_state(user):
                      if idm and idm["status"] == "ready" else None,
                      "id_ready": bool(idm and idm["status"] == "ready" and st.version_at(config.ID_PLAYLIST_PREFIX + did, n_now)),
                      "online": online, "enrolled": bool(d["token_hash"]), "now": cur,
+                     "share": share.MGR.device_share(did) if share.MGR else None,
                      "preparing": preparing, "next": nxt})
     # media
     mlist = []
@@ -914,7 +921,9 @@ async def admin_overview(request):
                      "online": bool(d["last_seen"] and now - d["last_seen"] < config.ONLINE_AFTER_S),
                      "streaming": now - s["segment"] < 15, "last_segment": s["segment"],
                      "bytes": s["bytes"], "errors": s["errors"],
-                     "playlist": st.playlists.get(res["playlist_id"], {}).get("name") if res else None})
+                     "playlist": st.playlists.get(res["playlist_id"], {}).get("name") if res else None,
+                     "share": share.MGR.device_share(d["id"]) if share.MGR else None,
+                     "share_capable": share.vtuple(d["player_version"]) >= config.SHARE_MIN_PLAYER})
     jobs = [dict(r) for r in c.execute("SELECT id,type,key,status,progress,error,attempts,created,updated FROM jobs "
                                        "WHERE status IN ('queued','running') OR updated > ? ORDER BY id DESC LIMIT 30",
                                        (now - 86400,))]
@@ -942,6 +951,7 @@ async def admin_overview(request):
             "seg_cache_mb": round(CTX.seg_cache_bytes / 1e6, 1),
         },
         "public_url": config.PUBLIC_URL,
+        "share": share.laptops_overview(),
     })
 
 
@@ -968,6 +978,8 @@ async def admin_settings(request):
                                     (mid,)).fetchone():
             db.set_setting(c, "default_media", mid)
             changed = True
+    if share.save_settings(b):
+        db.log_event(c, "info", "admin", f"Setări partajare ecran modificate de {request['user']['username']}")
     if changed:
         content.sync_all(c)
         db.log_event(c, "info", "admin", f"Setări modificate de {request['user']['username']}")
@@ -1143,6 +1155,8 @@ def maintenance():
             db.log_event(c, "info" if on else "warn", "device", f"{d['id'].upper()} {'conectat' if on else 'deconectat'}",
                          d["id"])
         CTX.online_prev[d["id"]] = on
+        if was is not None and was != on and share.MGR:
+            share.MGR.bump()
     # stale uploads
     for u in c.execute("SELECT id FROM uploads WHERE created < ?", (now - 86400,)).fetchall():
         (config.UPLOAD_DIR / f"{u['id']}.part").unlink(missing_ok=True)
@@ -1227,6 +1241,7 @@ def make_app():
     r.add_post("/api/admin/enroll/window", admin_enroll_window)
     r.add_post("/api/admin/enroll/{id}/{action:approve|reject}", admin_enroll_decide)
     r.add_post("/api/admin/retry", admin_retry)
+    share.setup(app, CTX, device_from_token)
     r.add_static("/assets/", config.WEB_DIR / "assets", append_version=False)
     app.cleanup_ctx.append(background)
     return app

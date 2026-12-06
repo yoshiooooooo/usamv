@@ -83,6 +83,64 @@ Crossfades cost nothing at streaming time (they are in the pre-rendered video), 
 | 60 fps playback smoothness on the TVs | needs the TVs | set 60 FPS in Administrare and watch a video playlist |
 | University network specifics (proxy, firewall for outgoing 443) | — | open https://usamv.tune-worx.com in a browser on a mini PC |
 
+## 6. Screen sharing (2026-12-06)
+
+Measured on this server with an isolated copy of the stack (`tests/stack/`), 14 simulated mini PCs
+(real player 1.1 + mpv), WebRTC test publishers (aiortc) and the real Windows app code running on
+Linux (Electron 45). Script: `tests/share_test.py` (37 checks) + `tests/ui/ui_share_admin.py`.
+
+| Measurement | Result |
+|---|---|
+| Glass-to-glass delay, real app (Chromium capture + software OpenH264) → server → TV | **median 322 ms** (307–347, n=25) |
+| Same with the aiortc publisher | median 292 ms (278–307, n=20) |
+| Start → TVs showing the share | 3.5–6 s (WebRTC set-up + first key frame) |
+| Stop (X / admin) → TVs back on playlists | < 1 s |
+| Laptop frozen / killed → TVs released | 10.6–11.1 s (timeout 10 s) |
+| 1 laptop → 14 TVs, 1080p, max bitrate (1.16 Mbps in, 21.5 Mbps out) | web **4.5 %** of 1 core, 48 MB; MediaMTX **3.5 %**, 40 MB |
+| 3 laptops → 5 + 5 + 4 TVs | web 7.2 %, MediaMTX 6.4 % |
+| Streams from the laptop for 14 TVs | **1** (MediaMTX: 1 publisher, 1 internal reader) |
+| Server-side transcoding | none (`-c copy`; previews via WHEP) |
+| Laptop app idle (Linux build) | ~0.2 % CPU, ~150 MB private memory |
+| Laptop app sharing 1080p30, software encoder (no GPU here) | ~50 % of one server core; on Windows the GPU encoder is used when available (Administrare shows "hardware"/"software") |
+
+At the default 2 Mbps the outgoing traffic is ~2 Mbps per TV (28 Mbps for 14 TVs); CPU scales
+with bytes and stays far below one core.
+
+### Scenarios completed (test stack)
+
+| Scenario | Result |
+|---|---|
+| One TV / multiple TVs / all 14 TVs | ✅ |
+| 3 professors simultaneously, each TV on its own session | ✅ |
+| Selecting an occupied or offline TV: refused by the server (409) and shown as Ocupat / Nu răspunde in the app | ✅ |
+| Rename a TV in the panel → laptops show the new name | ✅ (< 0.1 s, no restart) |
+| Start / stop from the app (X), playlists restored | ✅ |
+| Network interruption (laptop frozen) → TVs released after timeout, no frozen frame; app told, no silent restart | ✅ |
+| Unexpected laptop shutdown (process killed) | ✅ |
+| Server restart during 2 shares → sessions finalised "Întreruptă", apps told, TVs back to playlists | ✅ |
+| App crash / reload while sharing → leftover session closed, professor informed | ✅ |
+| TV goes off during a share and comes back → rejoins; both events in the history | ✅ |
+| Test mode during a share → identification screen; afterwards back to the share | ✅ |
+| Administrator stop → TVs back at once, app informed, recorded with the admin's name | ✅ |
+| Admin live previews (2 at once), enlarge, released when leaving the page; no JS errors | ✅ |
+| History: start/end within 0.3–0.4 s of reality; per-TV connect/disconnect; historic names; CSV export | ✅ |
+| History kept after restarts | ✅ |
+| Access: admin API without login / with laptop token, invalid laptop token, TV stream without device token, MediaMTX hook with wrong secret → refused | ✅ |
+| Windows installer under Wine: silent install, files, Run key (all users), uninstall entry, launcher → app starts, uninstall removes all | ✅ (shortcut names had to be ASCII for Wine) |
+| Capture-exclusion self-check: detects the panel in the captured image (Linux has no exclusion → reported "visible", as expected) | ✅ |
+
+### Requires real Windows laptops / mini PCs
+
+| Test | How to check |
+|---|---|
+| Panel excluded from the capture on Windows 10 2004+/11 (WDA_EXCLUDEFROMCAPTURE with WGC/DXGI) | share, look at the TV: no panel; Administrare shows no exclusion warning |
+| Hardware H.264 encoder use, laptop CPU/GPU/RAM | Administrare → card shows "MediaFoundationVideoEncodeAccelerator (hardware)"; Task Manager |
+| Desktop audio (loopback) on Windows | play a video with sound while sharing |
+| Autostart after restart / power loss / Windows Update | restart the laptop: panel appears folded, not sharing |
+| Text readability on the real TVs, 60 fps | share a slide with 12 pt text; set 60 FPS in Administrare |
+| University network: outgoing UDP/TCP 8189 | if the app reports the network error, see TROUBLESHOOTING |
+| Player 1.1 on the real mini PCs (PC 14 currently runs 1.0.3) | re-run /installer on each PC |
+
 ## 5. Live schedule test
 
 See `tests/schedule_live_test.sh`: pc06 (own play-now playlist) gets a one-minute schedule of

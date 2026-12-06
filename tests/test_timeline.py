@@ -77,6 +77,7 @@ class FakeState(tl.State):
                                          "versions": [{"id": 3, "hash": "hD", "ready_n": 0}]},
         }
         self.assignments = {}
+        self.test = {}             # test mode off (added with the Test tab)
         self.by_device = {d: [] for d in config.DEVICE_IDS}
 
     def add(self, aid, pid, mode, seq, from_n, until_n=tl.FAR, **sch):
