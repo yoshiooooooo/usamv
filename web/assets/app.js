@@ -441,13 +441,21 @@
     }
 
     /* ---------- Media ---------- */
+    toggleSound(m) {
+      var self = this, on = !m.sound;
+      api('PATCH', '/api/media/' + m.id, { sound: on }).then(function () {
+        self.showToast(on ? 'Sunetul clipului ' + q(m.name) + ' e pornit. Playlisturile care îl folosesc se pregătesc din nou; televizoarele continuă între timp.'
+          : 'Clipul ' + q(m.name) + ' rulează acum fără sunet. Playlisturile care îl folosesc se pregătesc din nou.');
+        self.refresh();
+      }).catch(function (x) { self.showToast(x.message); });
+    }
     renderMedia() {
       var self = this, S = this.state, D = S.data;
       var all = S.uploads.concat(D.media);
       var list = all.filter(function (m) { return S.mediaFilter === 'all' || m.kind === S.mediaFilter; });
       var cards = list.map(function (m) {
         var used = m.local ? 0 : m.used.length;
-        var kind = m.kind === 'video' ? 'Clip video' + (m.len ? ' · ' + fmtLen(m.len) : '') : 'Imagine';
+        var kind = m.kind === 'video' ? 'Clip video' + (m.len ? ' · ' + fmtLen(m.len) : '') + (m.status === 'ready' && m.has_audio && !m.sound ? ' · fără sunet' : '') + (m.status === 'ready' && m.has_audio === false ? ' · fără pistă audio' : '') : 'Imagine';
         var meta = m.local ? 'Se încarcă… ' + pct(m.progress)
           : (m.status === 'processing' ? kind + ' · se pregătește…' : m.status === 'failed' ? 'Nu am putut citi fișierul' + (m.error ? ': ' + m.error : '') : kind + ' · ' + (used ? 'în ' + nPl(used) : 'nefolosit'));
         return html`<article key=${m.id} className="media-card nx-glass">
@@ -457,6 +465,7 @@
           <div className="mc-body"><span className="mc-name">${m.name}</span><span className="mc-meta">${meta}</span></div>
           ${m.local ? null : html`<div className="mc-actions">
             <${N.Button} variant="glass" onClick=${function () { self.setState({ sheet: { type: 'rename', mid: m.id, value: m.name, error: '' } }); }}>Redenumește<//>
+            ${m.kind === 'video' && m.status === 'ready' && m.has_audio ? html`<${N.Button} variant="glass" aria-pressed=${m.sound} onClick=${function () { self.toggleSound(m); }}>${m.sound ? 'Sunet: pornit' : 'Sunet: oprit'}<//>` : null}
             <${N.Button} variant="outline" onClick=${function () { self.askDeleteMedia(m.id); }}>Șterge<//>
           </div>`}
         </article>`;
@@ -777,7 +786,7 @@
       if (pm.kind === 'image' && pm.status === 'ready') t = Object.assign({}, t, { src: '/media/' + pm.id + '/view.jpg?v=' + pm.v });
       return html`<${N.Sheet} title=${pm.name} eyebrow=${pm.kind === 'video' ? 'Clip video · ' + fmtLen(pm.len) : 'Imagine'} onClose=${function () { self.setState({ sheet: null }); }}>
         <div className="pv">
-          ${isVid ? html`<video className="pv-video" src=${'/media/' + pm.id + '/original'} poster=${'/media/' + pm.id + '/view.jpg?v=' + pm.v} controls preload="none"></video>` : html`<${Thumb} cls="r-16" t=${t} len=${true} full=${true} alt=${pm.name} />`}
+          ${isVid ? html`<video className="pv-video" src=${'/media/' + pm.id + '/original'} poster=${'/media/' + pm.id + '/view.jpg?v=' + pm.v} muted=${!pm.sound} controls preload="none"></video>` : html`<${Thumb} cls="r-16" t=${t} len=${true} full=${true} alt=${pm.name} />`}
           <span className="pv-meta">${used.length ? 'Folosit în ' + used.join(', ') + '.' : 'Nu e folosit încă în niciun playlist.'}</span>
           <div className="ps-foot">
             <${N.Button} variant="outline" size="lg" onClick=${function () { self.askDeleteMedia(pm.id); }}>Șterge<//>
@@ -1242,6 +1251,7 @@
           <${N.Field} label="Partajare ecran · sunetul laptopului"><${N.Select} value=${set.share_audio ? '1' : '0'} options=${[{ value: '1', label: 'Da, sunetul prezentărilor (implicit)' }, { value: '0', label: 'Nu, doar imaginea' }]} onChange=${function (e) { setting('share_audio', e.target.value === '1', 'Salvat. Se aplică de la următoarea partajare.'); }} /><//>
           <${N.Field} label="Partajare ecran · eliberează televizoarele după"><${N.Select} value=${String(set.share_timeout_s)} options=${[5, 10, 15, 30, 60].map(function (v) { return { value: String(v), label: v + ' s fără imagine' + (v === 10 ? ' (implicit)' : '') }; })} onChange=${function (e) { setting('share_timeout_s', +e.target.value, 'Salvat.'); }} /><//>
           <${N.Field} label="Istoric partajări · păstrează"><${N.Select} value=${String(set.share_history_days)} options=${[[30, '30 de zile'], [90, '90 de zile'], [180, '6 luni'], [365, '1 an (implicit)'], [730, '2 ani'], [1825, '5 ani']].map(function (v) { return { value: String(v[0]), label: v[1] }; })} onChange=${function (e) { setting('share_history_days', +e.target.value, 'Salvat. Sesiunile mai vechi se șterg automat.'); }} /><//>
+          <${N.Field} label="Clipuri video încărcate"><${N.Select} value=${set.video_sound_default ? '1' : '0'} options=${[{ value: '0', label: 'Fără sunet (implicit)' }, { value: '1', label: 'Cu sunet' }]} onChange=${function (e) { setting('video_sound_default', e.target.value === '1', 'Salvat. Se aplică clipurilor încărcate de acum; sunetul se poate porni sau opri pentru fiecare clip în Media.'); }} /><//>
           <${N.Field} label="Ecran implicit (când nu rulează nimic)"><${N.Select} value=${set.default_media || ''} options=${[{ value: '', label: 'Ecranul standard „Ecrane campus”' }].concat(images.map(function (x) { return { value: x.id, label: x.name }; }))} onChange=${function (e) { setting('default_media', e.target.value || null, 'Ecranul implicit a fost schimbat.'); }} /><//>
         </div>
 

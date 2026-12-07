@@ -33,7 +33,8 @@ def build_spec(conn, items, settings):
             e["dur"] = max(1, int(it.get("dur") or 10))
         else:
             e["duration"] = round(float(m["duration"] or 0), 3)
-            e["has_audio"] = int(m["has_audio"] or 0)
+            # a clip's own sound is used only if it is switched on for that clip (Media → Sunet)
+            e["has_audio"] = int(bool(m["has_audio"]) and m["sound"] != 0)
             e["hdr"] = int(m["hdr"] or 0)
             e["ext"] = m["ext"]
         out.append(e)

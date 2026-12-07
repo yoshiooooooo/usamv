@@ -25,6 +25,7 @@ errors, render queue and the event log. On the server: `usamv status`, `usamv ps
 | Share stops after ~10 s by itself | The server received no image for `share_timeout_s` (network drop, laptop asleep). History → session → Erori. Raise the timeout in Administrare → Ieșire video if the Wi-Fi is unstable. |
 | Administrare: "panoul aplicației apare în imaginea trimisă" | That laptop's Windows does not honour capture exclusion (older than Windows 10 2004, or a capture driver). Update Windows. |
 | Live preview "nu e disponibilă" | Your browser's network blocks UDP/TCP 8189 as above; the share itself is unaffected. |
+| A clip plays without sound | Since 2026-12-07 new clips are uploaded **without sound** by default. Media → the clip → **Sunet: oprit** → *Sunet: pornit* (playlists using it are prepared again, ~1–1.5× the clip length). The default for new uploads is in Administrare → Ieșire video → *Clipuri video încărcate*. |
 | Disk full | Administrare shows free space. Delete unused media; renders of deleted playlists are removed automatically after 20 min. |
 
 ## Useful commands

@@ -48,6 +48,7 @@ DEFAULT_SETTINGS = {
     "share_timeout_s": 10,          # release TVs this long after the laptop stops sending
     "share_history_days": 365,      # retention of the stream history
     "laptop_enroll_open_until": 0,  # laptops installed before this are approved automatically
+    "video_sound_default": False,   # newly uploaded clips play WITHOUT sound (switchable per clip in Media)
 }
 
 # ---- Screen sharing ------------------------------------------------------

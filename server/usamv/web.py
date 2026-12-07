@@ -383,7 +383,8 @@ def build_state(user):
             continue
         mlist.append({"id": m["id"], "kind": m["kind"], "name": m["name"], "status": m["status"],
                       "error": m["error"], "len": m["duration"] or 0, "w": m["width"], "h": m["height"],
-                      "used": sorted(used_by.get(m["id"], ())), "v": int(m["created"] or 0)})
+                      "used": sorted(used_by.get(m["id"], ())), "v": int(m["created"] or 0),
+                      "has_audio": bool(m["has_audio"]), "sound": m["sound"] != 0})
     # playlists
     plist = []
     for p in sorted(playlists, key=lambda p: p["name"].lower()):
@@ -490,8 +491,9 @@ async def upload_complete(request):
     d.mkdir(parents=True, exist_ok=True)
     os.replace(path, d / f"original.{ext}")
     base = u["name"].rsplit(".", 1)[0] if "." in u["name"] else u["name"]
-    c.execute("INSERT INTO media(id,kind,name,orig_name,ext,size,status,created) VALUES(?,?,?,?,?,?,?,?)",
-              (mid, kind, _safe_name(base), u["name"], ext, u["size"], "processing", time.time()))
+    sound = 1 if db.get_settings(c).get("video_sound_default") else 0   # default: clips without sound
+    c.execute("INSERT INTO media(id,kind,name,orig_name,ext,size,status,created,sound) VALUES(?,?,?,?,?,?,?,?,?)",
+              (mid, kind, _safe_name(base), u["name"], ext, u["size"], "processing", time.time(), sound))
     c.execute("DELETE FROM uploads WHERE id=?", (uid,))
     db.queue_job(c, "prep", mid, 2)
     CTX.touch()
@@ -501,6 +503,19 @@ async def upload_complete(request):
 async def media_patch(request):
     mid = request.match_info["id"]
     b = await request.json()
+    if "sound" in b and "name" not in b:
+        # switch a clip's sound on/off: playlists using it are prepared again (TVs keep playing meanwhile)
+        c = CTX.conn
+        if mid.startswith("__") or not c.execute("SELECT 1 FROM media WHERE id=?", (mid,)).fetchone():
+            return err("Fișier necunoscut.", 404)
+        c.execute("UPDATE media SET sound=? WHERE id=?", (1 if b["sound"] else 0, mid))
+        for p in c.execute("SELECT id, items FROM playlists").fetchall():
+            if any(it.get("mid") == mid for it in json.loads(p["items"] or "[]")):
+                content.sync_playlist(c, p["id"], priority=3)
+        if db.get_settings(c).get("default_media") == mid:
+            content.sync_playlist(c, config.DEFAULT_PLAYLIST_ID, priority=2)
+        CTX.touch()
+        return J({"ok": True})
     name = _safe_name(b.get("name"))
     if not str(b.get("name", "")).strip():
         return err("Scrie un nume.")
@@ -972,6 +987,8 @@ async def admin_settings(request):
     if "x264_preset" in b and b["x264_preset"] in ("veryfast", "faster", "fast", "medium", "slow"):
         changed |= s["x264_preset"] != b["x264_preset"]
         db.set_setting(c, "x264_preset", b["x264_preset"])
+    if "video_sound_default" in b:
+        db.set_setting(c, "video_sound_default", bool(b["video_sound_default"]))
     if "default_media" in b:
         mid = b["default_media"]
         if mid is None or c.execute("SELECT 1 FROM media WHERE id=? AND kind='image' AND status='ready'",

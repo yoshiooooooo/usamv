@@ -87,6 +87,10 @@ def connect():
     cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
     if "admin_until" not in cols:  # separate Administrare unlock (added in 1.1)
         conn.execute("ALTER TABLE sessions ADD COLUMN admin_until REAL")
+    mcols = {r[1] for r in conn.execute("PRAGMA table_info(media)")}
+    if "sound" not in mcols:  # per-clip sound switch (2026-12-07): clips already uploaded keep their sound
+        conn.execute("ALTER TABLE media ADD COLUMN sound INTEGER")
+        conn.execute("UPDATE media SET sound=1")
     seed(conn)
     return conn
 
