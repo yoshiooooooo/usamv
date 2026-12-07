@@ -1204,9 +1204,24 @@ async def background(app):
 
 
 # --------------------------------------------------------------------------- static
+_INDEX = {}
+
+
 async def index(request):
-    return web.FileResponse(config.WEB_DIR / "index.html",
-                            headers={"Cache-Control": "no-cache, no-transform"})
+    """index.html with ?v=<file time> on our own scripts/styles, so browsers always load the
+    version that is deployed (no stale cached app.js after an update)."""
+    html = (config.WEB_DIR / "index.html").read_text(encoding="utf-8")
+    key = html
+    if _INDEX.get("key") != key:
+        def ver(m):
+            f = config.WEB_DIR / m.group(1).lstrip("/")
+            try:
+                return f'{m.group(1)}?v={int(f.stat().st_mtime)}"'
+            except OSError:
+                return m.group(0)
+        _INDEX["key"], _INDEX["html"] = key, re.sub(r'(/assets/[^"?]+\.(?:js|css))"', ver, html)
+    return web.Response(text=_INDEX["html"], content_type="text/html",
+                        headers={"Cache-Control": "no-cache, no-transform"})
 
 
 async def healthz(request):
