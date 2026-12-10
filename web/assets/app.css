@@ -233,3 +233,9 @@
 .nx-input:focus-visible { border-color: rgba(255,138,31,.75); }
 .nx-search:focus-within { box-shadow: 0 0 0 3px rgba(255,138,31,.22), inset 0 1px 0.5px rgba(255,255,255,.26); }
 .nx-toast { border-color: rgba(255,138,31,0.45); }
+
+/* Ecrane: TVs grouped by floor (Parter / Etaj 1) */
+.floor { display: flex; flex-direction: column; gap: 12px; }
+.floor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.floor-head .sec-title { margin-top: 8px; }
+.floor-count { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--label-tertiary); }

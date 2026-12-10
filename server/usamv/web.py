@@ -160,6 +160,10 @@ async def guard(request, handler):
             "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
     if (path.startswith("/api/") or path.endswith(".m3u8")) and not resp.prepared:
         resp.headers.setdefault("Cache-Control", "no-store")
+    if path.startswith("/assets/") and not resp.prepared:
+        # ?v=<file time> URLs (from index.html) never change; anything else is always revalidated
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.query.get("v") \
+            else "no-cache"
     return resp
 
 
@@ -240,7 +244,7 @@ async def admin_unlock(request):
         if r and r["lock_until"] and r["lock_until"] > now:
             mins = max(1, int((r["lock_until"] - now + 59) // 60))
             return err(f"Prea multe încercări greșite. Încearcă din nou peste {mins} "
-                       f"{'minut' if mins == 1 else 'minute'}.", 429)
+                       f"{'minut' if mins == 1 else 'minute'}.", 429, code="admin_rate_limited")
     ok = await asyncio.get_running_loop().run_in_executor(None, security.verify_password, pw, stored)
     if not ok:
         for k in keys:
@@ -251,7 +255,8 @@ async def admin_unlock(request):
                       "DO UPDATE SET fails=excluded.fails, lock_until=excluded.lock_until, last=excluded.last",
                       (k, fails, lock, now))
         db.log_event(c, "warn", "auth", f"Parolă de administrare greșită de la „{u['username']}” ({ip})")
-        return err("Parola de administrare nu e corectă.", 401)
+        # 403, not 401: a 401 means "session expired" to the panel and would log the user out
+        return err("Parola de administrare nu e corectă.", 403, code="admin_wrong_password")
     for k in keys:
         c.execute("DELETE FROM login_attempts WHERE key=?", (k,))
     c.execute("UPDATE sessions SET admin_until=? WHERE id_hash=?", (now + config.ADMIN_UNLOCK_S, u["sid"]))
@@ -413,7 +418,7 @@ def build_state(user):
                     "next": nxt[0] if nxt else None, "seq": a["seq"]})
     t = st.test or {}
     test = {"active": st.test_active_at(n_now), "started_at": t.get("started_at"), "by": t.get("by")}
-    return {"now": now, "tz": config.TIMEZONE, "me": public_user(user), "devices": devs, "media": mlist,
+    return {"now": now, "tz": config.TIMEZONE, "build": build_id(), "me": public_user(user), "devices": devs, "media": mlist,
             "playlists": plist, "schedules": sch, "test": test}
 
 
@@ -1207,6 +1212,18 @@ async def background(app):
 _INDEX = {}
 
 
+def build_id():
+    """Changes whenever a file of the panel changes (new deployment)."""
+    if "build" not in _INDEX:
+        newest = 0
+        for f in (config.WEB_DIR / "assets").rglob("*"):
+            if f.is_file() and f.suffix in (".js", ".css"):
+                newest = max(newest, int(f.stat().st_mtime))
+        newest = max(newest, int((config.WEB_DIR / "index.html").stat().st_mtime))
+        _INDEX["build"] = str(newest)
+    return _INDEX["build"]
+
+
 async def index(request):
     """index.html with ?v=<file time> on our own scripts/styles, so browsers always load the
     version that is deployed (no stale cached app.js after an update)."""
@@ -1219,7 +1236,9 @@ async def index(request):
                 return f'{m.group(1)}?v={int(f.stat().st_mtime)}"'
             except OSError:
                 return m.group(0)
-        _INDEX["key"], _INDEX["html"] = key, re.sub(r'(/assets/[^"?]+\.(?:js|css))"', ver, html)
+        html = re.sub(r'(/assets/[^"?]+\.(?:js|css))"', ver, html)
+        html = html.replace("<head>", f'<head>\n<meta name="usamv-build" content="{build_id()}">', 1)
+        _INDEX["key"], _INDEX["html"] = key, html
     return web.Response(text=_INDEX["html"], content_type="text/html",
                         headers={"Cache-Control": "no-cache, no-transform"})
 

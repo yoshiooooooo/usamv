@@ -68,6 +68,15 @@
 
   /* ---------- small markup helpers (design SVGs) ---------- */
   var IcoTV = html`<svg className="ico ico-20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg>`;
+  // "show password" eye: crossed out while the password is visible; keeps the focus in the field
+  function PassToggle(p) {
+    return html`<button type="button" className="pass-toggle nx-press" aria-label=${p.on ? 'Ascunde parola' : 'Arată parola'} aria-pressed=${p.on}
+      onMouseDown=${function (e) { e.preventDefault(); }} onClick=${function (e) { e.preventDefault(); e.stopPropagation(); p.toggle(); }}>
+      <svg className="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>
+        ${p.on ? html`<path d="M3 3l18 18"></path>` : null}
+      </svg></button>`;
+  }
   function icoTv(cls) { return html`<svg className=${cls || 'ico'} viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="3"></rect><path d="M8 21h8M12 17.5V21"></path></svg>`; }
   function icoMedia(cls) { return html`<svg className=${cls || 'ico'} viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="9.5" r="1.8"></circle><path d="m21 16-5-5-9 9"></path></svg>`; }
   function icoPl(cls) { return html`<svg className=${cls || 'ico'} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h7"></path><path d="m15 15 5 3-5 3z"></path></svg>`; }
@@ -112,7 +121,16 @@
     unauthorized() { if (this.state.loggedIn) this.setState({ loggedIn: false, me: null, sheet: null, ed: null, data: null }); }
     refresh() {
       var self = this;
-      return api('GET', '/api/state').then(function (d) { self.setState({ data: d }); }).catch(function () {});
+      return api('GET', '/api/state').then(function (d) { self.checkBuild(d.build); self.setState({ data: d }); }).catch(function () {});
+    }
+    // A new version was deployed: reload this page (every open tab, phone or PC) to get it,
+    // as soon as nothing is being typed or uploaded.
+    checkBuild(b) {
+      var el = document.querySelector('meta[name="usamv-build"]'), mine = el && el.getAttribute('content');
+      if (!b || !mine || b === mine) return;
+      var S = this.state;
+      if (S.uploads.length || S.sheet || S.ed || this.state.busy) { this.pendingReload = true; return; }
+      location.reload();
     }
     showToast(msg) {
       var self = this;
@@ -374,7 +392,7 @@
             <${N.Field} label="Parolă" error=${LE.pass}>
               <span className="pass-wrap">
                 <${N.Input} auth=${true} type=${S.showPass ? 'text' : 'password'} value=${S.pass} onChange=${function (e) { self.setState({ pass: e.target.value, loginErr: {} }); }} autoComplete="current-password" placeholder="Parola ta" />
-                <button type="button" className="pass-toggle nx-press" aria-label=${S.showPass ? 'Ascunde parola' : 'Arată parola'} aria-pressed=${S.showPass} onClick=${function () { self.setState({ showPass: !S.showPass }); }}><${N.Icon} name="eye" size=${18} /></button>
+                <${PassToggle} on=${S.showPass} toggle=${function () { self.setState(function (st) { return { showPass: !st.showPass }; }); }} />
               </span>
             <//>
             ${LE.form ? html`<${N.Alert} tone="danger">${LE.form}<//>` : null}
@@ -387,6 +405,15 @@
     }
 
     /* ---------- Ecrane ---------- */
+    // Floor of a TV: the "Locație" field wins when it says Parter / Etaj …; otherwise from the name:
+    // "Amfiteatru P<nr>" and "… ET1 …" are on Etaj 1, everything else on the Parter.
+    floorOf(d) {
+      var loc = (d.loc || '').trim();
+      var m = /^(parter|etaj\s*\d+)/i.exec(loc);
+      if (m) return /^parter/i.test(m[1]) ? 'Parter' : 'Etaj ' + m[1].replace(/\D/g, '');
+      if (/^amfiteatru\s+p\d+/i.test(d.name) || /(^|[^a-z0-9])et\.?\s*1([^0-9]|$)/i.test(d.name)) return 'Etaj 1';
+      return 'Parter';
+    }
     renderDash() {
       var self = this, S = this.state, D = S.data;
       var allSel = S.selected.length === D.devices.length;
@@ -404,7 +431,7 @@
         else nowText = 'Alege ce rulează pe el.';
         var tone = !d.enrolled ? 'neutral' : (d.online ? 'success' : 'danger');
         var toggle = function () { var a = self.state.selected.slice(), k = a.indexOf(d.id); if (k >= 0) a.splice(k, 1); else a.push(d.id); self.setState({ selected: a }); };
-        return html`<button key=${d.id} type="button" className=${'dev-card nx-glass nx-press ' + (sel ? 'is-sel' : '')} aria-pressed=${sel} onClick=${toggle}>
+        return { floor: self.floorOf(d), id: d.id, el: html`<button key=${d.id} type="button" className=${'dev-card nx-glass nx-press ' + (sel ? 'is-sel' : '')} aria-pressed=${sel} onClick=${toggle}>
           <span className="dev-check"><${N.Checkbox} checked=${sel} /></span>
           <${Thumb} t=${t || { bg: '#111' }} len=${true}>
             ${d.online && d.share && !d.share.starting && !(cur && cur.test) ? html`<span className="thumb-state thumb-live"><strong><span className="live-dot"></span>Partajare ecran live</strong>${d.share.laptop} · playlistul revine la final</span>` : null}
@@ -417,7 +444,19 @@
             <span className="dev-loc">${d.loc || ' '}</span>
             <span className="dev-now">${nowText}</span>
           </span>
-        </button>`;
+        </button>` };
+      });
+      var floors = [];
+      cards.forEach(function (c) { if (floors.indexOf(c.floor) < 0) floors.push(c.floor); });
+      floors.sort(function (a, b) { return a === 'Parter' ? -1 : b === 'Parter' ? 1 : a.localeCompare(b, 'ro', { numeric: true }); });
+      var sections = floors.map(function (f) {
+        var own = cards.filter(function (c) { return c.floor === f; }), ids = own.map(function (c) { return c.id; });
+        var allF = ids.every(function (id) { return S.selected.indexOf(id) >= 0; });
+        return html`<section key=${f} className="floor" aria-label=${f}>
+          <div className="floor-head"><h2 className="sec-title">${f}<span className="floor-count">${nScreens(ids.length)}</span></h2>
+            <button type="button" className="link-btn" onClick=${function () { var a = S.selected.filter(function (id) { return ids.indexOf(id) < 0; }); self.setState({ selected: allF ? a : a.concat(ids) }); }}>${allF ? 'Deselectează ' + f.toLowerCase() : 'Selectează ' + f.toLowerCase()}</button></div>
+          <div className="dev-grid">${own.map(function (c) { return c.el; })}</div>
+        </section>`;
       });
       return html`<section className="page" aria-label="Ecrane">
         <div className="page-head">
@@ -431,7 +470,7 @@
           <li><button type="button" className="step nx-press" onClick=${function () { self.openPlay({ tvs: S.selected.slice() }); }}><span className="step-n">3</span>Alege ecranele</button></li>
           <li><button type="button" className="step nx-press" onClick=${function () { self.go('schedule'); }}><span className="step-n">4</span>Pornește acum sau programează</button></li>
         </ol>
-        <div className="dev-grid">${cards}</div>
+        ${sections}
       </section>`;
     }
     askStopSelected() {
@@ -1108,7 +1147,7 @@
           <${N.Field} label="Parola de administrare" error=${S.pwErr || undefined}>
             <span className="pass-wrap">
               <${N.Input} type=${S.show ? 'text' : 'password'} value=${S.pw} autoComplete="off" placeholder="Parola de administrare" onChange=${function (e) { self.setState({ pw: e.target.value, pwErr: '' }); }} />
-              <button type="button" className="pass-toggle nx-press" aria-label=${S.show ? 'Ascunde parola' : 'Arată parola'} aria-pressed=${S.show} onClick=${function () { self.setState({ show: !S.show }); }}><${N.Icon} name="eye" size=${18} /></button>
+              <${PassToggle} on=${S.show} toggle=${function () { self.setState(function (st) { return { show: !st.show }; }); }} />
             </span>
           <//>
           <${N.Button} variant="accent" size="lg" type="submit" disabled=${S.busy}>${S.busy ? 'Se verifică…' : 'Deblochează'}<//>
